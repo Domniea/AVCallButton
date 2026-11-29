@@ -10,6 +10,7 @@ import { resolveEventAlert } from "@av/store";
 import { BaseButton } from "../../components/BaseButton";
 import { BaseCard } from "../../components/BaseCard";
 import { BasePill } from "../../components/BasePill";
+import { InlineAction } from "../../components/InlineAction";
 import { HStack, Text, VStack } from "../../components/ui/layout";
 import { useColorMode } from "../../providers/ColorModeProvider";
 import { useThemeColors } from "../../hooks/useThemeColors";
@@ -238,11 +239,11 @@ export function EventAlertList({
 
   return (
     <BaseCard title="Alerts" titleAlign="start" variant="elevated">
-      <Text fontSize="sm" color={muted} mb={3}>
+      <Text fontSize="sm" color={muted} mb={2}>
         Active requests across rooms. Resolve here or open a room for details.
       </Text>
 
-      <HStack space={1} mb={3} p={1} borderRadius="lg" bg={bg}>
+      <HStack space={1} mb={2} p={1} borderRadius="lg" bg={bg}>
         {(
           [
             ["active", `Active (${counts.active})`],
@@ -255,10 +256,11 @@ export function EventAlertList({
             <Pressable
               key={key}
               onPress={() => setFilter(key)}
+              hitSlop={{ top: 4, bottom: 4 }}
               style={{
                 flex: 1,
-                paddingVertical: 8,
-                paddingHorizontal: 8,
+                paddingVertical: 7,
+                paddingHorizontal: 6,
                 borderRadius: 10,
                 backgroundColor: selected ? surface : "transparent",
                 alignItems: "center",
@@ -291,6 +293,7 @@ export function EventAlertList({
           <BaseButton
             title="Retry"
             variety="tertiary"
+            size="sm"
             btnWidth="auto"
             onPress={() => void loadAlerts()}
           />
@@ -307,36 +310,43 @@ export function EventAlertList({
         </Text>
       ) : null}
 
-      <VStack space={2}>
+      <VStack space={1.5}>
         {filteredAlerts.map((alert) => {
           const severity = severityFromPriority(alert.priority);
           const active = isActiveAlert(alert);
           const zone = alert.zoneName ?? "No zone";
+          const meta = alertMeta(alert);
           return (
             <VStack
               key={alert.id}
-              space={2}
+              space={1.5}
               borderWidth={1}
               borderColor={border}
               borderRadius="lg"
-              px={3}
-              py={3}
+              px={2.5}
+              py={2.5}
               style={{
                 backgroundColor: active
                   ? severitySoftBg(severity, colorMode)
                   : surface,
-                borderLeftWidth: 4,
+                borderLeftWidth: 3,
                 borderLeftColor: severityAccent(severity),
                 opacity: active ? 1 : 0.72,
               }}
             >
               <HStack
                 justifyContent="space-between"
-                alignItems="center"
-                flexWrap="wrap"
+                alignItems="flex-start"
                 space={2}
               >
-                <Text fontSize="sm" fontWeight="semibold" color={text}>
+                <Text
+                  flex={1}
+                  fontSize="sm"
+                  fontWeight="semibold"
+                  color={text}
+                  numberOfLines={1}
+                  style={{ minWidth: 0 }}
+                >
                   {alert.roomName}
                 </Text>
                 <BasePill
@@ -344,37 +354,55 @@ export function EventAlertList({
                   variant={active ? severityPillVariant(severity) : "success"}
                 />
               </HStack>
-              <Text fontSize="xs" color={muted}>
-                {zone}
-                {alertMeta(alert) ? ` · ${alertMeta(alert)}` : ""}
-              </Text>
-              <Text fontSize="sm" color={text}>
+              <Text
+                fontSize="sm"
+                color={text}
+                numberOfLines={3}
+                style={{ lineHeight: 20 }}
+              >
                 {alert.message?.trim() || "No message provided"}
               </Text>
-              <HStack space={2} flexWrap="wrap">
-                {active ? (
-                  <BaseButton
-                    title={
-                      resolvingAlertId === alert.id ? "Resolving…" : "Resolve"
+              <HStack
+                justifyContent="space-between"
+                alignItems="center"
+                space={2}
+              >
+                <Text fontSize="xs" color={muted} numberOfLines={1} flex={1}>
+                  {zone}
+                  {meta ? ` · ${meta}` : ""}
+                </Text>
+                <HStack
+                  space={1.5}
+                  alignItems="center"
+                  style={{ flexShrink: 0 }}
+                >
+                  {active ? (
+                    <BaseButton
+                      title={
+                        resolvingAlertId === alert.id
+                          ? "Resolving…"
+                          : "Resolve"
+                      }
+                      variety="secondary"
+                      size="sm"
+                      btnWidth="auto"
+                      isDisabled={resolvingAlertId !== null}
+                      onPress={() => void handleResolve(alert.id)}
+                    />
+                  ) : null}
+                  <InlineAction
+                    title="Open"
+                    variant="outline"
+                    icon="chevron-forward"
+                    onPress={() =>
+                      navigation.navigate("roomDetail", {
+                        workspaceId,
+                        eventId,
+                        roomId: alert.roomId,
+                      })
                     }
-                    variety="secondary"
-                    btnWidth="auto"
-                    isDisabled={resolvingAlertId !== null}
-                    onPress={() => void handleResolve(alert.id)}
                   />
-                ) : null}
-                <BaseButton
-                  title="Open room"
-                  variety="tertiary"
-                  btnWidth="auto"
-                  onPress={() =>
-                    navigation.navigate("roomDetail", {
-                      workspaceId,
-                      eventId,
-                      roomId: alert.roomId,
-                    })
-                  }
-                />
+                </HStack>
               </HStack>
             </VStack>
           );

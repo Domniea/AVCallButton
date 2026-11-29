@@ -13,7 +13,6 @@ import { LoadingScreen } from "../../../components/LoadingScreen";
 import { ScreenLayout } from "../../../components/ScreenLayout";
 import { useThemeColors } from "../../../hooks/useThemeColors";
 import { EventAlertBoard } from "../../event/EventAlertBoard";
-import { OpenAlertsRow } from "../../event/OpenAlertsRow";
 import { OverviewPhaseChrome } from "../../event/OverviewPhaseChrome";
 import { PostEventSummary } from "../../event/PostEventSummary";
 import { resolveEventPhase } from "../../event/eventPhase";
@@ -174,15 +173,12 @@ export default function CrewEventDashboard() {
       ) : null}
 
       {phase === "live" ? (
-        <>
-          <OpenAlertsRow subtitle="Active requests for this event" />
-          <EventAlertBoard
-            workspaceId={workspaceId}
-            eventId={eventId}
-            enabled={authStatus === "authenticated"}
-            coverageFirst={coverageFirst}
-          />
-        </>
+        <EventAlertBoard
+          workspaceId={workspaceId}
+          eventId={eventId}
+          enabled={authStatus === "authenticated"}
+          coverageFirst={coverageFirst}
+        />
       ) : null}
 
       {phase === "post" && detailMatchesRoute && detail ? (

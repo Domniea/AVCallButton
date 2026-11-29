@@ -7,8 +7,9 @@ import * as ImagePicker from "expo-image-picker";
 import * as Sharing from "expo-sharing";
 
 import {
+  completeRoomFileUpload,
   getRoomFileDownloadUrl,
-  uploadRoomDocument,
+  requestRoomFileUpload,
   type StoredFile,
 } from "@av/store";
 
@@ -120,19 +121,35 @@ async function uploadLocalFile(
   const sizeBytes = await resolveSizeBytes(picked.uri, picked.sizeBytes);
   const contentType = resolveContentType(picked.originalName, picked.contentType);
 
-  const fileRes = await fetch(picked.uri);
-  if (!fileRes.ok) {
-    throw new Error("Could not read selected file");
-  }
-  const body = await fileRes.blob();
-
-  return uploadRoomDocument(
+  // Native: stream the local file URI straight to S3. Blob/`fetch(file://)` PUTs
+  // are unreliable on React Native and often surface as opaque axios/network errors.
+  const { file: pending, uploadUrl, headers } = await requestRoomFileUpload(
     token,
     eventId,
     roomId,
-    { originalName: picked.originalName, contentType, sizeBytes },
-    body,
+    {
+      originalName: picked.originalName,
+      contentType,
+      sizeBytes,
+    },
   );
+
+  const uploaded = await FileSystem.uploadAsync(uploadUrl, picked.uri, {
+    httpMethod: "PUT",
+    uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+    headers: { "Content-Type": headers["Content-Type"] },
+  });
+  if (uploaded.status < 200 || uploaded.status >= 300) {
+    throw new Error(`Failed to upload file to storage (${uploaded.status})`);
+  }
+
+  const { file: ready } = await completeRoomFileUpload(
+    token,
+    eventId,
+    roomId,
+    pending.id,
+  );
+  return ready;
 }
 
 async function pickFromFiles(): Promise<PickedLocalFile | null> {

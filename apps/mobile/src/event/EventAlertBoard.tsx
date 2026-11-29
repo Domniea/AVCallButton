@@ -48,9 +48,9 @@ type ZoneBoardGroup = {
   activeAlertCount: number;
 };
 
-function roomCardMeta(room: AlertBoardRoom): string {
-  const severity = severityFromPriority(room.currentPriority);
-  const parts: string[] = [severityLabel(severity)];
+/** Age / count only — severity lives on the pill to avoid duplicate lines. */
+function roomCardMeta(room: AlertBoardRoom): string | undefined {
+  const parts: string[] = [];
   if (room.activeAlertCount > 0) {
     parts.push(
       `${room.activeAlertCount} active request${room.activeAlertCount === 1 ? "" : "s"}`,
@@ -58,7 +58,7 @@ function roomCardMeta(room: AlertBoardRoom): string {
   }
   const age = formatAlertAge(room.drivingAlert?.createdAt);
   if (age) parts.push(age);
-  return parts.join(" · ");
+  return parts.length > 0 ? parts.join(" · ") : undefined;
 }
 
 function roomCardSubtitle(room: AlertBoardRoom, hideZone?: boolean): string {
@@ -268,16 +268,14 @@ export function EventAlertBoard({
     return (
       <ListRow
         key={group.key}
+        compact
         title={group.name}
         subtitle={subtitle}
-        meta={
-          isZone
-            ? statusLabel
-            : roomCardMeta(group.rooms[0]!)
-        }
+        meta={isZone ? undefined : roomCardMeta(group.rooms[0]!)}
         accentColor={severityAccent(group.severity)}
         rightElement={
           <BasePill
+            size="md"
             label={isZone ? statusLabel : severityLabel(group.severity)}
             variant={severityPillVariant(group.severity)}
           />
@@ -292,12 +290,14 @@ export function EventAlertBoard({
     return (
       <ListRow
         key={room.id}
+        compact
         title={room.name}
         subtitle={roomCardSubtitle(room)}
         meta={roomCardMeta(room)}
         accentColor={severityAccent(severity)}
         rightElement={
           <BasePill
+            size="md"
             label={severityLabel(severity)}
             variant={severityPillVariant(severity)}
           />
@@ -321,13 +321,13 @@ export function EventAlertBoard({
       titleAlign="start"
       variant="elevated"
     >
-      <Text fontSize="sm" color={muted} mb={3}>
+      <Text fontSize="sm" color={muted} mb={2}>
         {hasZones
           ? "Zones by worst room status. Open a zone or room to dig in."
           : "Rooms by alert status. Open a room to resolve requests."}
       </Text>
 
-      <HStack space={2} flexWrap="wrap" mb={3}>
+      <HStack space={1.5} flexWrap="wrap" mb={2} style={{ rowGap: 6 }}>
         {(
           [
             ["all", `All (${boardRooms.length})`],
@@ -336,8 +336,13 @@ export function EventAlertBoard({
             ["clear", `Clear (${boardCounts.clear})`],
           ] as const
         ).map(([key, label]) => (
-          <Pressable key={key} onPress={() => setFilter(key)}>
+          <Pressable
+            key={key}
+            onPress={() => setFilter(key)}
+            hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+          >
             <BasePill
+              size="md"
               label={label}
               variant={
                 filter === key
@@ -369,6 +374,7 @@ export function EventAlertBoard({
           <BaseButton
             title="Retry board"
             variety="tertiary"
+            size="sm"
             btnWidth="auto"
             onPress={() => void loadAlertBoard()}
           />
@@ -382,18 +388,18 @@ export function EventAlertBoard({
       ) : null}
 
       {hasZones ? (
-        <VStack space={3}>
+        <VStack space={2}>
           {showCoverageSplit ? (
             <>
-              <VStack space={2}>
-                <Text fontSize="xs" fontWeight="semibold" color={muted}>
+              <VStack space={1}>
+                <Text fontSize="xs" fontWeight="semibold" color={muted} mb={0.5}>
                   Your coverage
                 </Text>
                 {covered.map(renderGroupRow)}
               </VStack>
               {rest.length > 0 ? (
-                <VStack space={2}>
-                  <Text fontSize="xs" fontWeight="semibold" color={muted}>
+                <VStack space={1}>
+                  <Text fontSize="xs" fontWeight="semibold" color={muted} mb={0.5}>
                     All areas
                   </Text>
                   {rest.map(renderGroupRow)}
@@ -401,20 +407,20 @@ export function EventAlertBoard({
               ) : null}
             </>
           ) : (
-            <VStack space={2}>{groups.map(renderGroupRow)}</VStack>
+            <VStack space={1}>{groups.map(renderGroupRow)}</VStack>
           )}
         </VStack>
       ) : (
-        <VStack space={2}>
+        <VStack space={1}>
           {showCoverageSplit ? (
             <>
-              <Text fontSize="xs" fontWeight="semibold" color={muted}>
+              <Text fontSize="xs" fontWeight="semibold" color={muted} mb={0.5}>
                 Your coverage
               </Text>
               {covered.flatMap((g) => g.rooms).map(renderRoomRow)}
               {rest.length > 0 ? (
                 <>
-                  <Text fontSize="xs" fontWeight="semibold" color={muted} mt={2}>
+                  <Text fontSize="xs" fontWeight="semibold" color={muted} mt={1.5} mb={0.5}>
                     All rooms
                   </Text>
                   {rest.flatMap((g) => g.rooms).map(renderRoomRow)}

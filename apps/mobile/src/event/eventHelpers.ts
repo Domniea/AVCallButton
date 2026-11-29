@@ -67,6 +67,9 @@ export function apiErrorMessage(err: unknown): string {
   ) {
     return err.response.data.error;
   }
+  if (err instanceof Error && err.message.trim()) {
+    return err.message;
+  }
   return "Could not update coverage. Try again.";
 }
 

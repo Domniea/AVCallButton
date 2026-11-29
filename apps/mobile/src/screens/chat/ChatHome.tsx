@@ -1,26 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshControl } from "react-native";
+import { AppState, RefreshControl } from "react-native";
 import { Text, VStack } from "../../../components/ui/layout";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useDispatch, useSelector } from "react-redux";
 
-import { getIdToken } from "@av/auth-client";
+import type { AppDispatch, ChatInboxItem, RootState } from "@av/store";
+import { fetchEventsThunk, fetchRosterThunk } from "@av/store";
 import {
-  applyInboxRealtimeMessage,
   formatMessagePreview,
   formatUpdatedAt,
   threadTitle,
   threadTypeLabel,
-  useChatInboxRealtime,
 } from "@av/chat";
-import type {
-  AppDispatch,
-  ChatInboxItem,
-  ChatMessage,
-  RootState,
-} from "@av/store";
-import { fetchChatInbox, fetchEventsThunk, fetchRosterThunk } from "@av/store";
 
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseCard } from "../../../components/BaseCard";
@@ -29,6 +21,11 @@ import { ListRow } from "../../../components/ListRow";
 import { LoadingScreen } from "../../../components/LoadingScreen";
 import { ScreenLayout } from "../../../components/ScreenLayout";
 import { useThemeColors } from "../../../hooks/useThemeColors";
+import {
+  fetchAndSyncChatInbox,
+  getCachedChatInbox,
+  subscribeChatInbox,
+} from "../../lib/chat/chatUnreadTotal";
 import {
   getLastSession,
   type LastSession,
@@ -46,7 +43,6 @@ export default function ChatHome() {
   const { muted, primary } = useThemeColors();
 
   const authStatus = useSelector((state: RootState) => state.auth.status);
-  const myUserId = useSelector((state: RootState) => state.auth.user?.id);
   const assignments = useSelector(
     (state: RootState) => state.roster.assignments,
   );
@@ -58,6 +54,8 @@ export default function ChatHome() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [inboxFocused, setInboxFocused] = useState(false);
+
+  const hasLoadedInboxRef = useRef(false);
 
   const emailByUserId = useMemo(() => {
     const map = new Map<string, string>();
@@ -87,22 +85,19 @@ export default function ChatHome() {
     }
 
     try {
-      const token = await getIdToken();
-      if (!token) {
+      void dispatch(fetchEventsThunk(nextSession.workspaceId));
+      void dispatch(fetchRosterThunk(nextSession.eventId));
+
+      const nextThreads = await fetchAndSyncChatInbox(
+        nextSession.workspaceId,
+        nextSession.eventId,
+      );
+      if (!nextThreads) {
         setThreads([]);
         setStatus("failed");
         setError("No session token");
         return;
       }
-
-      void dispatch(fetchEventsThunk(nextSession.workspaceId));
-      void dispatch(fetchRosterThunk(nextSession.eventId));
-
-      const { threads: nextThreads } = await fetchChatInbox(
-        token,
-        nextSession.workspaceId,
-        nextSession.eventId,
-      );
       setThreads(nextThreads);
       setStatus("succeeded");
       hasLoadedInboxRef.current = true;
@@ -114,75 +109,62 @@ export default function ChatHome() {
     }
   }, [dispatch]);
 
-  const hasLoadedInboxRef = useRef(false);
+  // Badge Ably sync updates this list in the background.
+  useEffect(() => {
+    return subscribeChatInbox((workspaceId, eventId, nextThreads) => {
+      if (!session) return;
+      if (
+        session.workspaceId !== workspaceId ||
+        session.eventId !== eventId
+      ) {
+        return;
+      }
+      setThreads(nextThreads);
+      setStatus("succeeded");
+      setError(null);
+      hasLoadedInboxRef.current = true;
+    });
+  }, [session]);
 
-  // Keep Ably alive across refocus — only full-screen load on first visit.
+  // Keep list fresh across refocus — only full-screen load on first visit.
   useFocusEffect(
     useCallback(() => {
       setInboxFocused(true);
       if (authStatus !== "authenticated") {
         return () => setInboxFocused(false);
       }
-      void loadInbox({ silent: hasLoadedInboxRef.current });
+      void (async () => {
+        const nextSession = await getLastSession();
+        const cached =
+          nextSession != null
+            ? getCachedChatInbox(nextSession.workspaceId, nextSession.eventId)
+            : null;
+        if (cached && !hasLoadedInboxRef.current) {
+          setSession(nextSession);
+          setThreads(cached);
+          setStatus("succeeded");
+          hasLoadedInboxRef.current = true;
+        }
+        void loadInbox({
+          silent: hasLoadedInboxRef.current || cached != null,
+        });
+      })();
       return () => setInboxFocused(false);
     }, [authStatus, loadInbox]),
   );
 
-  const onInboxRealtimeMessage = useCallback(
-    (message: ChatMessage) => {
-      setThreads((prev) =>
-        applyInboxRealtimeMessage(prev, message, myUserId),
-      );
-    },
-    [myUserId],
-  );
-
-  useChatInboxRealtime({
-    eventId: session?.eventId ?? null,
-    enabled: inboxFocused && authStatus === "authenticated" && !!session?.eventId,
-    getIdToken,
-    onRealtimeMessage: onInboxRealtimeMessage,
-  });
-
-  // HTTP fallback while inbox is focused (Ably should win; this keeps the list honest).
+  // Refetch when returning to the app while Chat inbox is focused.
   useEffect(() => {
-    if (
-      !inboxFocused ||
-      authStatus !== "authenticated" ||
-      !session?.workspaceId ||
-      !session.eventId
-    ) {
-      return;
-    }
+    if (!inboxFocused || authStatus !== "authenticated") return;
 
-    const workspaceId = session.workspaceId;
-    const eventId = session.eventId;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void loadInbox({ silent: true });
+    });
 
-    const tick = () => {
-      void (async () => {
-        try {
-          const token = await getIdToken();
-          if (!token) return;
-          const { threads: nextThreads } = await fetchChatInbox(
-            token,
-            workspaceId,
-            eventId,
-          );
-          setThreads(nextThreads);
-        } catch {
-          // keep silent — pull-to-refresh still works
-        }
-      })();
+    return () => {
+      if (sub && typeof sub.remove === "function") sub.remove();
     };
-
-    const timer = setInterval(tick, 10_000);
-    return () => clearInterval(timer);
-  }, [
-    inboxFocused,
-    authStatus,
-    session?.workspaceId,
-    session?.eventId,
-  ]);
+  }, [inboxFocused, authStatus, loadInbox]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

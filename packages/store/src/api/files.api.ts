@@ -1,4 +1,5 @@
 import { getApiClient } from "./client";
+import { withRetry } from "./retry";
 
 export type FileBucket = "UPLOADS" | "GENERATED";
 export type FileStatus = "PENDING" | "READY";
@@ -44,11 +45,13 @@ export async function listRoomFiles(
   roomId: string,
 ): Promise<{ files: StoredFile[] }> {
   const api = getApiClient();
-  const res = await api.get<{ files: StoredFile[] }>(
-    `/events/${eventId}/rooms/${roomId}/files`,
-    { headers: { Authorization: `Bearer ${token}` } },
-  );
-  return res.data;
+  return withRetry(async () => {
+    const res = await api.get<{ files: StoredFile[] }>(
+      `/events/${eventId}/rooms/${roomId}/files`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    return res.data;
+  });
 }
 
 export async function getRoomFileDownloadUrl(

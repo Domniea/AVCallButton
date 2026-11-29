@@ -30,6 +30,10 @@ import { BaseInput } from "../../../components/BaseInput";
 import { LoadingScreen } from "../../../components/LoadingScreen";
 import { ScreenBackButton } from "../../../components/ScreenBackButton";
 import { useThemeColors } from "../../../hooks/useThemeColors";
+import {
+  clearChatThreadUnread,
+  setOpenChatThreadId,
+} from "../../lib/chat/chatUnreadTotal";
 import { getLastSession } from "../../lib/lastSession";
 import type { ChatStackParamList } from "../../navigation/types";
 
@@ -85,6 +89,7 @@ export default function ChatThreadScreen() {
       if (!latest) return;
       try {
         await markThreadRead(token, threadId, latest.id);
+        clearChatThreadUnread(threadId);
       } catch (err) {
         console.error("Failed to mark thread read:", err);
       }
@@ -198,15 +203,18 @@ export default function ChatThreadScreen() {
     useCallback(() => {
       if (authStatus !== "authenticated") return;
       setThreadFocused(true);
+      setOpenChatThreadId(threadId);
+      clearChatThreadUnread(threadId);
       void loadInitial();
       const timer = setInterval(() => {
         void pollNewer();
       }, POLL_MS);
       return () => {
         setThreadFocused(false);
+        setOpenChatThreadId(null);
         clearInterval(timer);
       };
-    }, [authStatus, loadInitial, pollNewer]),
+    }, [authStatus, threadId, loadInitial, pollNewer]),
   );
 
   const onSend = useCallback(async () => {

@@ -118,8 +118,13 @@ export default function RoomDetailPage() {
     (state: RootState) => state.workspace.fetchStatus,
   );
 
+  const eventsWorkspaceId = useSelector(
+    (state: RootState) => state.events.workspaceId,
+  );
   const event = useSelector((state: RootState) =>
-    state.events.events.find((entry) => entry.id === eventId),
+    state.events.workspaceId === workspaceId
+      ? state.events.events.find((entry) => entry.id === eventId)
+      : undefined,
   );
   const eventsFetchStatus = useSelector(
     (state: RootState) => state.events.fetchStatus,
@@ -187,10 +192,21 @@ export default function RoomDetailPage() {
 
   useEffect(() => {
     if (authStatus !== "authenticated") return;
-    if (eventsFetchStatus === "idle") {
-      void dispatch(fetchEventsThunk(workspaceId));
+    // Don't keep another workspace's events when opening a room deep link.
+    if (
+      eventsWorkspaceId === workspaceId &&
+      (eventsFetchStatus === "succeeded" || eventsFetchStatus === "loading")
+    ) {
+      return;
     }
-  }, [authStatus, dispatch, eventsFetchStatus, workspaceId]);
+    void dispatch(fetchEventsThunk(workspaceId));
+  }, [
+    authStatus,
+    dispatch,
+    eventsFetchStatus,
+    eventsWorkspaceId,
+    workspaceId,
+  ]);
 
   useEffect(() => {
     if (authStatus !== "authenticated") return;

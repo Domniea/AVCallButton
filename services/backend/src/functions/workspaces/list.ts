@@ -19,22 +19,37 @@ type MembershipRow = PrismaTypes.MembershipGetPayload<{
   include: typeof membershipInclude;
 }>;
 
-function pickPersonalMembership(
-  memberships: MembershipRow[],
-): MembershipRow | undefined {
-  const personal = memberships.filter((m) => m.workspace.type === "personal");
-  if (personal.length === 0) return undefined;
-  return personal.sort(
-    (a, b) => a.joinedAt.getTime() - b.joinedAt.getTime(),
-  )[0];
+/** Home personal workspace created by `ensurePersonalWorkspace` for this Cognito user. */
+function isHomePersonalWorkspace(
+  workspace: { type: string; name: string },
+  userId: string,
+): boolean {
+  return (
+    workspace.type === "personal" && workspace.name === `Personal – ${userId}`
+  );
 }
 
+/**
+ * One home personal workspace (deduped), plus every other membership — including
+ * personal workspaces the user was invited into (roster/event invites).
+ */
 function membershipsForResponse(
   memberships: MembershipRow[],
+  userId: string,
 ): MembershipRow[] {
-  const personal = pickPersonalMembership(memberships);
-  const nonPersonal = memberships.filter((m) => m.workspace.type !== "personal");
-  return personal ? [personal, ...nonPersonal] : nonPersonal;
+  const homes = memberships
+    .filter((m) => isHomePersonalWorkspace(m.workspace, userId))
+    .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime());
+  const home = homes[0];
+
+  const rest = memberships.filter((m) => {
+    if (home && m.id === home.id) return false;
+    // Drop duplicate home personals from races; keep guest personals + orgs.
+    if (isHomePersonalWorkspace(m.workspace, userId)) return false;
+    return true;
+  });
+
+  return home ? [home, ...rest] : rest;
 }
 
 async function ensurePersonalWorkspace(
@@ -51,6 +66,7 @@ async function ensurePersonalWorkspace(
         userId,
         workspace: {
           type: "personal",
+          name: `Personal – ${userId}`,
         },
       },
     });
@@ -96,8 +112,8 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
     return {
       statusCode: 200,
       body: JSON.stringify({
-        workspaces: membershipsForResponse(memberships).map(
-          membershipToWorkspaceSummary,
+        workspaces: membershipsForResponse(memberships, userId).map((m) =>
+          membershipToWorkspaceSummary(m, userId),
         ),
       }),
     };

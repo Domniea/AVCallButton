@@ -9,6 +9,8 @@ interface BaseButtonProps {
   variety?: ButtonVariant;
   btnHeight?: number | string;
   btnWidth?: number | string;
+  /** Compact control for dense lists (alerts, inline actions). */
+  size?: "md" | "sm";
   center?: boolean;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
@@ -35,6 +37,7 @@ export const BaseButton: React.FC<BaseButtonProps> = ({
   variety = "primary",
   btnWidth = "100%",
   btnHeight,
+  size = "md",
   center,
   leftIcon,
   rightIcon,
@@ -42,6 +45,7 @@ export const BaseButton: React.FC<BaseButtonProps> = ({
   onPress,
   isDisabled,
 }) => {
+  const compact = size === "sm";
   const [pressed, setPressed] = useState(false);
 
   const secondaryBg = useTokenColor("buttonSecondaryBg", "buttonSecondaryBgDark");
@@ -103,7 +107,7 @@ export const BaseButton: React.FC<BaseButtonProps> = ({
         onPressIn={() => setPressed(true)}
         onPressOut={() => setPressed(false)}
         style={[
-          styles.button,
+          compact ? styles.buttonSm : styles.button,
           {
             backgroundColor: pressed ? pressedBg : bg,
             borderColor: border,
@@ -116,10 +120,10 @@ export const BaseButton: React.FC<BaseButtonProps> = ({
         {leftIcon}
         <Button.Text
           style={[
-            styles.label,
+            compact ? styles.labelSm : styles.label,
             {
               color: fg,
-              marginHorizontal: leftIcon || rightIcon ? 8 : 0,
+              marginHorizontal: leftIcon || rightIcon ? (compact ? 6 : 8) : 0,
             },
           ]}
         >
@@ -148,8 +152,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  buttonSm: {
+    minHeight: 36,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   label: {
     fontSize: 16,
+    fontWeight: "600",
+  },
+  labelSm: {
+    fontSize: 13,
     fontWeight: "600",
   },
 });

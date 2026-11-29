@@ -8,6 +8,7 @@ import {
   type CreateEventInput,
   type EventsListResponse,
 } from "../api/events.api";
+import { withRetry } from "../api/retry";
 import type { RootState } from "../createStore";
 
 export type FetchEventsResult = EventsListResponse & {
@@ -34,7 +35,10 @@ export const fetchEventsThunk = createAsyncThunk<
     if (!token) {
       return rejectWithValue("No session token");
     }
-    const data = await fetchEvents(token, workspaceId);
+    const data = await withRetry(() => fetchEvents(token, workspaceId), {
+      attempts: 6,
+      delayMs: 800,
+    });
     return { workspaceId, events: data.events };
   } catch (err) {
     console.error("fetchEventsThunk failed:", err);

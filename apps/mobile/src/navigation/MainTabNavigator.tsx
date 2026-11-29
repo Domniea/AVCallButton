@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
 
 import type { RootState } from "@av/store";
@@ -13,9 +14,12 @@ import DashStackNavigator from "./DashStackNavigator";
 import type { MainTabParamList } from "./types";
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
+const TAB_CONTENT_HEIGHT = 52;
 
 export default function MainTabNavigator() {
   const { tabBarBg, tabActive, tabInactive, tabBorder } = useNavColors();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, 8);
 
   const authStatus = useSelector((state: RootState) => state.auth.status);
   const authenticated = authStatus === "authenticated";
@@ -37,14 +41,18 @@ export default function MainTabNavigator() {
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: "600",
-          marginBottom: 2,
+        },
+        tabBarItemStyle: {
+          justifyContent: "center",
+          paddingVertical: 4,
         },
         tabBarStyle: {
           backgroundColor: tabBarBg,
           borderTopColor: tabBorder,
           borderTopWidth: 1,
+          height: TAB_CONTENT_HEIGHT + bottomInset,
           paddingTop: 4,
-          height: 58,
+          paddingBottom: bottomInset,
         },
       }}
     >

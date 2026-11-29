@@ -1,52 +1,77 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppState } from "react-native";
+import { useSelector } from "react-redux";
 
 import { getIdToken } from "@av/auth-client";
-import { fetchChatInbox } from "@av/store";
+import { useChatInboxRealtime } from "@av/chat";
+import type { ChatMessage, RootState } from "@av/store";
 
-import { getLastSession } from "../lastSession";
+import { getLastSession, type LastSession } from "../lastSession";
+import {
+  applyChatInboxRealtimeMessage,
+  fetchAndSyncChatInbox,
+  publishChatUnreadTotal,
+  subscribeChatUnreadTotal,
+} from "./chatUnreadTotal";
 
-/** Sum of unread chat messages for the current event session. */
+/** Safety net only — Ably message events are the primary refresh path. */
+const BACKUP_POLL_MS = 90_000;
+
+/**
+ * Unread chat total for the Chat tab badge.
+ * Live updates via Ably `chat.message.created` → inbox apply; slow poll as backup.
+ */
 export function useChatUnreadTotal(enabled: boolean): number {
+  const myUserId = useSelector((state: RootState) => state.auth.user?.id);
   const [total, setTotal] = useState(0);
+  const [session, setSession] = useState<LastSession | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!enabled) {
-      setTotal(0);
-      return;
-    }
     try {
-      const session = await getLastSession();
-      if (!session) {
-        setTotal(0);
+      if (!enabled) {
+        setSession(null);
+        publishChatUnreadTotal(0);
         return;
       }
-      const token = await getIdToken();
-      if (!token) {
-        setTotal(0);
+      const next = await getLastSession();
+      setSession(next);
+      if (!next) {
+        publishChatUnreadTotal(0);
         return;
       }
-      const { threads } = await fetchChatInbox(
-        token,
-        session.workspaceId,
-        session.eventId,
-      );
-      setTotal(threads.reduce((sum, row) => sum + row.unreadCount, 0));
-    } catch {
-      // keep last known total
+      await fetchAndSyncChatInbox(next.workspaceId, next.eventId);
+    } catch (err) {
+      console.error("Failed to load chat unread total:", err);
     }
   }, [enabled]);
 
+  const onRealtimeMessage = useCallback(
+    (message: ChatMessage) => {
+      applyChatInboxRealtimeMessage(message, myUserId);
+    },
+    [myUserId],
+  );
+
+  useEffect(() => subscribeChatUnreadTotal(setTotal), []);
+
+  useChatInboxRealtime({
+    eventId: session?.eventId ?? null,
+    enabled: enabled && !!session?.eventId,
+    getIdToken,
+    onRealtimeMessage,
+  });
+
   useEffect(() => {
     if (!enabled) {
-      setTotal(0);
+      setSession(null);
+      publishChatUnreadTotal(0);
       return;
     }
 
     void refresh();
     const interval = setInterval(() => {
       void refresh();
-    }, 15_000);
+    }, BACKUP_POLL_MS);
 
     const appSub = AppState.addEventListener("change", (state) => {
       if (state === "active") void refresh();
@@ -54,7 +79,7 @@ export function useChatUnreadTotal(enabled: boolean): number {
 
     return () => {
       clearInterval(interval);
-      appSub.remove();
+      if (appSub && typeof appSub.remove === "function") appSub.remove();
     };
   }, [enabled, refresh]);
 

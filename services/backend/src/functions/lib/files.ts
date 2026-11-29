@@ -6,6 +6,8 @@ const ALLOWED_CONTENT_TYPES = new Set([
   "image/png",
   "image/webp",
   "image/gif",
+  "image/heic",
+  "image/heif",
   "application/zip",
   "text/plain",
   "application/msword",

@@ -9,7 +9,6 @@ import { LoadingScreen } from "../../../components/LoadingScreen";
 import { ScreenLayout } from "../../../components/ScreenLayout";
 import { EventAlertBoard } from "../../event/EventAlertBoard";
 import { LeadSetupChecklist } from "../../event/LeadSetupChecklist";
-import { OpenAlertsRow } from "../../event/OpenAlertsRow";
 import { OverviewPhaseChrome } from "../../event/OverviewPhaseChrome";
 import { PostEventSummary } from "../../event/PostEventSummary";
 import { resolveEventPhase } from "../../event/eventPhase";
@@ -124,7 +123,6 @@ export default function EventDashboard() {
 
       {phase === "live" ? (
         <>
-          <OpenAlertsRow />
           <EventAlertBoard
             workspaceId={workspaceId}
             eventId={eventId}

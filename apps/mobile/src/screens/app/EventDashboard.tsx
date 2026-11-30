@@ -58,11 +58,17 @@ export default function EventDashboard() {
   const zoneCount = event.zones.length;
   const staffCount = rosterMatchesEvent ? assignments.length : 0;
   const pendingCount = rosterMatchesEvent ? pendingInvites.length : 0;
+  // Creator is auto-rostered — "staff ready" means someone else (or a pending invite).
+  const staffReady = staffCount > 1 || pendingCount > 0;
+  const coverageAssignments =
+    event.rooms.reduce((n, room) => n + (room.coverageCount ?? 0), 0) +
+    event.zones.reduce((n, zone) => n + (zone.coverageCount ?? 0), 0);
+  const coverageReady = coverageAssignments > 0;
 
   const structureHint = [
     `${zoneCount} zone${zoneCount === 1 ? "" : "s"}`,
     `${roomCount} room${roomCount === 1 ? "" : "s"}`,
-    unassignedCount > 0 ? `${unassignedCount} unassigned` : null,
+    unassignedCount > 0 ? `${unassignedCount} not in a zone` : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -79,28 +85,26 @@ export default function EventDashboard() {
       subtitle:
         roomCount > 0
           ? structureHint
-          : "Add at least one room (zones optional)",
+          : "Create the floor plan — add rooms (zones optional)",
       done: roomCount > 0,
       onPress: goZones,
     },
     {
       id: "staff",
       title: "Staff on roster",
-      subtitle:
-        staffCount > 0
-          ? `${staffCount} assigned${pendingCount > 0 ? ` · ${pendingCount} pending` : ""}`
-          : "Invite or assign crew for this event",
-      done: staffCount > 0,
+      subtitle: staffReady
+        ? `${staffCount} on roster${pendingCount > 0 ? ` · ${pendingCount} pending` : ""}`
+        : "Invite or assign at least one other person",
+      done: staffReady,
       onPress: goStaff,
     },
     {
-      id: "unassigned",
-      title: "Room placement",
-      subtitle:
-        unassignedCount === 0
-          ? "All rooms are in a zone (or you have no zones)"
-          : `${unassignedCount} room${unassignedCount === 1 ? "" : "s"} not in a zone`,
-      done: zoneCount === 0 || unassignedCount === 0,
+      id: "coverage",
+      title: "Coverage",
+      subtitle: coverageReady
+        ? `${coverageAssignments} assignment${coverageAssignments === 1 ? "" : "s"} on rooms/zones`
+        : "Assign at least one tech to a room or zone",
+      done: coverageReady,
       onPress: goZones,
     },
   ];

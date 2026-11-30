@@ -20,6 +20,7 @@ export default function ({ config }: ConfigContext): ExpoConfig {
 
     plugins: [
       "expo-font",
+      "@react-native-community/datetimepicker",
       [
         "expo-notifications",
         {

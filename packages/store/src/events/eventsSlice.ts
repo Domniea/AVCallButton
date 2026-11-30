@@ -5,6 +5,7 @@ import {
   createEventThunk,
   deleteEventThunk,
   fetchEventsThunk,
+  updateEventThunk,
 } from "./events.thunks";
 import type { EventSummary } from "../api/events.api";
 
@@ -68,6 +69,13 @@ const eventsSlice = createSlice({
           state.fetchStatus = "succeeded";
           state.fetchError = null;
         }
+      })
+      .addCase(updateEventThunk.fulfilled, (state, action) => {
+        const { workspaceId, event } = action.payload;
+        if (state.workspaceId !== workspaceId) return;
+        state.events = state.events.map((row) =>
+          row.id === event.id ? { ...row, ...event } : row,
+        );
       })
       .addCase(deleteEventThunk.fulfilled, (state, action) => {
         const { workspaceId, eventId } = action.payload;

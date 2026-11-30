@@ -28,6 +28,14 @@ export type CreateEventInput = {
   endTime?: string | null;
 };
 
+export type UpdateEventInput = {
+  name?: string;
+  location?: string | null;
+  venue?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+};
+
 export async function fetchEvents(
   token: string,
   workspaceId: string,
@@ -66,6 +74,24 @@ export async function createEvent(
       rooms: [],
     },
   };
+}
+
+export async function updateEvent(
+  token: string,
+  eventId: string,
+  data: UpdateEventInput,
+): Promise<{ event: Omit<EventSummary, "zones" | "rooms"> }> {
+  const api = getApiClient();
+  const res = await api.patch<{ event: Omit<EventSummary, "zones" | "rooms"> }>(
+    `/events/${eventId}`,
+    data,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+  return res.data;
 }
 
 export async function deleteEvent(

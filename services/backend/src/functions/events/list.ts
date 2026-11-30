@@ -22,10 +22,14 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
       where: { workspaceId },
       include: {
         zones: {
+          include: { _count: { select: { coverage: true } } },
           orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
         },
         rooms: {
-          include: { zone: true },
+          include: {
+            zone: true,
+            _count: { select: { coverage: true } },
+          },
           orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
         },
       },
@@ -34,7 +38,19 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
 
     return {
       statusCode: 200,
-      body: JSON.stringify({ events }),
+      body: JSON.stringify({
+        events: events.map((ev) => ({
+          ...ev,
+          zones: ev.zones.map(({ _count, ...zone }) => ({
+            ...zone,
+            coverageCount: _count.coverage,
+          })),
+          rooms: ev.rooms.map(({ _count, ...room }) => ({
+            ...room,
+            coverageCount: _count.coverage,
+          })),
+        })),
+      }),
     };
   } catch (error) {
     if (error instanceof Error) {

@@ -21,6 +21,8 @@ export type EventRoom = {
   updatedAt: string;
   /** Present on room endpoints and event lists; omitted when nested under zone.rooms */
   zone?: EventZoneRef | null;
+  /** Populated on event list — how many techs are assigned to this room. */
+  coverageCount?: number;
 };
 
 export type CreateRoomData = {

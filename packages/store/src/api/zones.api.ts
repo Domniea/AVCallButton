@@ -4,6 +4,8 @@ import type { EventRoom, EventZoneRef } from "./rooms.api";
 export type EventZone = EventZoneRef & {
   /** Included on zone create/detail responses; omitted on event list */
   rooms?: EventRoom[];
+  /** Populated on event list — how many techs are assigned to this zone. */
+  coverageCount?: number;
 };
 
 export type CreateZoneData = {

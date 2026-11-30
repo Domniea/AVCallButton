@@ -41,6 +41,30 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
       return badRequest("Invalid event name");
     }
 
+    let parsedStart: Date | null = null;
+    let parsedEnd: Date | null = null;
+    if (startTime != null && startTime !== "") {
+      if (typeof startTime !== "string") {
+        return badRequest("startTime must be an ISO date string");
+      }
+      parsedStart = new Date(startTime);
+      if (Number.isNaN(parsedStart.getTime())) {
+        return badRequest("Invalid startTime");
+      }
+    }
+    if (endTime != null && endTime !== "") {
+      if (typeof endTime !== "string") {
+        return badRequest("endTime must be an ISO date string");
+      }
+      parsedEnd = new Date(endTime);
+      if (Number.isNaN(parsedEnd.getTime())) {
+        return badRequest("Invalid endTime");
+      }
+    }
+    if (parsedStart && parsedEnd && parsedEnd.getTime() < parsedStart.getTime()) {
+      return badRequest("endTime must be after startTime");
+    }
+
     const created = await prisma.$transaction(async (tx) => {
       const newEvent = await tx.event.create({
         data: {
@@ -48,8 +72,8 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
           status: EventStatus.DRAFT,
           location: location ?? null,
           venue: venue ?? null,
-          startTime: startTime ? new Date(startTime) : null,
-          endTime: endTime ? new Date(endTime) : null,
+          startTime: parsedStart,
+          endTime: parsedEnd,
           workspaceId,
         },
       });

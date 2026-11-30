@@ -94,6 +94,7 @@ export function ApiStack({ stack }: StackContext) {
         "src/functions/events/list.handler",
       "POST /workspaces/{workspaceId}/events":
         "src/functions/events/create.handler",
+      "PATCH /events/{eventId}": "src/functions/events/update.handler",
       "DELETE /events/{eventId}": "src/functions/events/delete.handler",
 
       // Roster

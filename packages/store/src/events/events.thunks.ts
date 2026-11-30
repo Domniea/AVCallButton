@@ -5,8 +5,10 @@ import {
   createEvent,
   deleteEvent,
   fetchEvents,
+  updateEvent,
   type CreateEventInput,
   type EventsListResponse,
+  type UpdateEventInput,
 } from "../api/events.api";
 import { withRetry } from "../api/retry";
 import type { RootState } from "../createStore";
@@ -18,6 +20,12 @@ export type FetchEventsResult = EventsListResponse & {
 export type CreateEventArgs = {
   workspaceId: string;
   data: CreateEventInput;
+};
+
+export type UpdateEventArgs = {
+  workspaceId: string;
+  eventId: string;
+  data: UpdateEventInput;
 };
 
 export type DeleteEventArgs = {
@@ -63,6 +71,44 @@ export const createEventThunk = createAsyncThunk<
     } catch (err) {
       console.error("createEventThunk failed:", err);
       return rejectWithValue("Could not create show");
+    }
+  },
+  {
+    condition: (_, { getState }) => {
+      const { auth } = getState();
+      return auth.status === "authenticated" && auth.user != null;
+    },
+  },
+);
+
+export const updateEventThunk = createAsyncThunk<
+  {
+    workspaceId: string;
+    event: EventsListResponse["events"][number];
+  },
+  UpdateEventArgs,
+  { rejectValue: string; state: RootState }
+>(
+  "events/updateEvent",
+  async ({ workspaceId, eventId, data }, { rejectWithValue, getState }) => {
+    try {
+      const token = await getIdToken();
+      if (!token) {
+        return rejectWithValue("No session token");
+      }
+      const { event } = await updateEvent(token, eventId, data);
+      const existing = getState().events.events.find((e) => e.id === eventId);
+      return {
+        workspaceId,
+        event: {
+          ...event,
+          zones: existing?.zones ?? [],
+          rooms: existing?.rooms ?? [],
+        },
+      };
+    } catch (err) {
+      console.error("updateEventThunk failed:", err);
+      return rejectWithValue("Could not update event");
     }
   },
   {

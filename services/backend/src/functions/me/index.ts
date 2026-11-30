@@ -8,17 +8,21 @@ import { prisma } from "../lib/prisma";
 import {
   getUserProfile,
   presignAvatarUrl,
+  pushPrefsFromProfile,
   upsertUserDisplayName,
 } from "../lib/userProfile";
 import { badRequest, serverError, unauthorized } from "../lib/responses";
 
 async function mePayload(userId: string, email: string) {
   const profile = await getUserProfile(prisma, userId);
+  const push = pushPrefsFromProfile(profile);
   return {
     id: userId,
     email,
     displayName: profile?.displayName ?? null,
     avatarUrl: await presignAvatarUrl(profile),
+    alertPushEnabled: push.alertPushEnabled,
+    chatPushEnabled: push.chatPushEnabled,
   };
 }
 

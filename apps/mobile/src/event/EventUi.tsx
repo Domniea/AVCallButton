@@ -35,10 +35,12 @@ export function StaffRow({
   email,
   subtitle,
   badge,
+  onChangeRole,
 }: {
   email: string | null;
   subtitle?: string;
   badge: string;
+  onChangeRole?: () => void;
 }) {
   const rowBorder = useColorModeValue("cardBorder", "cardBorderDark");
   const surface = useColorModeValue("surface", "surfaceDark");
@@ -115,6 +117,15 @@ export function StaffRow({
         items={
           email
             ? [
+                ...(onChangeRole
+                  ? [
+                      {
+                        key: "change-role",
+                        label: "Change role",
+                        onPress: onChangeRole,
+                      },
+                    ]
+                  : []),
                 {
                   key: "copy",
                   label: "Copy email",

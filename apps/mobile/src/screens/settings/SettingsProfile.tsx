@@ -135,7 +135,7 @@ export default function SettingsProfile() {
       <BaseCard title="Display name" titleAlign="start" variant="outline">
         <VStack space={3} alignItems="stretch">
           <Text fontSize="sm" color={muted}>
-            Shown in group chat as first name + last initial (e.g. Ada L.). Your
+            Shown in group chat as first name + last initial (e.g. Sevro B.). Your
             photo appears next to messages.
           </Text>
           <BaseInput

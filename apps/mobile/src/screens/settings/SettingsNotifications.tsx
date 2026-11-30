@@ -1,24 +1,45 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Linking, Platform } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import { fetchAuthSession } from "aws-amplify/auth";
 import * as Notifications from "expo-notifications";
 
-import { sendTestPush } from "@av/store";
+import {
+  fetchLeadAlertPushPrefs,
+  sendTestPush,
+  updateLeadAlertPushPrefs,
+  type LeadAlertPushPrefs,
+} from "@av/store";
 
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseCard } from "../../../components/BaseCard";
 import { ScreenLayout } from "../../../components/ScreenLayout";
-import { Text, VStack } from "../../../components/ui/layout";
+import { HStack, Text, VStack } from "../../../components/ui/layout";
 import { useThemeColors } from "../../../hooks/useThemeColors";
+import { getLastSession } from "../../lib/lastSession";
 import { registerForPushNotifications } from "../../push/registerForPushNotifications";
 
+function endOfLocalDay(from = new Date()): Date {
+  const d = new Date(from);
+  d.setHours(23, 59, 59, 999);
+  return d;
+}
+
+/**
+ * Device registration + lead-only mute.
+ * Global alert/chat mute is intentionally omitted — crew must stay reachable.
+ */
 export default function SettingsNotifications() {
   const { text, muted } = useThemeColors();
+
   const [permission, setPermission] = useState<string>("undetermined");
   const [enableStatus, setEnableStatus] = useState<string | null>(null);
   const [testStatus, setTestStatus] = useState<string | null>(null);
   const [isEnabling, setIsEnabling] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
+  const [eventId, setEventId] = useState<string | null>(null);
+  const [leadPrefs, setLeadPrefs] = useState<LeadAlertPushPrefs | null>(null);
+  const [leadBusy, setLeadBusy] = useState(false);
 
   useEffect(() => {
     void (async () => {
@@ -26,6 +47,27 @@ export default function SettingsNotifications() {
       setPermission(status);
     })();
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void (async () => {
+        const session = await getLastSession();
+        setEventId(session?.eventId ?? null);
+        if (!session?.eventId) {
+          setLeadPrefs(null);
+          return;
+        }
+        try {
+          const auth = await fetchAuthSession();
+          const token = auth.tokens?.idToken?.toString();
+          if (!token) return;
+          setLeadPrefs(await fetchLeadAlertPushPrefs(token, session.eventId));
+        } catch {
+          setLeadPrefs(null);
+        }
+      })();
+    }, []),
+  );
 
   const onEnableNotifications = useCallback(async () => {
     setIsEnabling(true);
@@ -118,20 +160,39 @@ export default function SettingsNotifications() {
     }
   }, []);
 
+  const onLeadMute = useCallback(
+    async (muteUntil: string | null) => {
+      if (!eventId) return;
+      setLeadBusy(true);
+      try {
+        const auth = await fetchAuthSession();
+        const token = auth.tokens?.idToken?.toString();
+        if (!token) return;
+        setLeadPrefs(
+          await updateLeadAlertPushPrefs(token, eventId, { muteUntil }),
+        );
+      } catch (err) {
+        console.error("Lead mute failed:", err);
+      } finally {
+        setLeadBusy(false);
+      }
+    },
+    [eventId],
+  );
+
   return (
     <ScreenLayout title="Notifications" showBack showMenu={false} maxW="640">
-      <BaseCard title="Push alerts" titleAlign="start" variant="outline">
+      <BaseCard title="This device" titleAlign="start" variant="outline">
         <VStack space={3} alignItems="stretch">
+          <Text fontSize="sm" color={muted}>
+            Crew always receives alert and chat pushes — that’s the point of the
+            app. Leads can snooze lead-only alert noise below.
+          </Text>
           <Text fontSize="sm" color={muted}>
             Device permission:{" "}
             <Text fontWeight="medium" color={text}>
               {permission}
             </Text>
-          </Text>
-          <Text fontSize="sm" color={muted}>
-            Enable notifications on this device, then send a test push. If the
-            ping succeeds but you still see nothing, check system notification
-            settings for this app.
           </Text>
           <VStack space={4} alignItems="stretch" w="100%">
             <BaseButton
@@ -149,14 +210,12 @@ export default function SettingsNotifications() {
               onPress={() => void onSendTestPing()}
             />
           </VStack>
-          {permission === "denied" ? (
-            <BaseButton
-              title="Open system settings"
-              variety="tertiary"
-              btnWidth="auto"
-              onPress={() => void Linking.openSettings()}
-            />
-          ) : null}
+          <BaseButton
+            title="Open system settings"
+            variety="tertiary"
+            btnWidth="auto"
+            onPress={() => void Linking.openSettings()}
+          />
           {enableStatus ? (
             <Text fontSize="sm" color={text}>
               {enableStatus}
@@ -169,6 +228,52 @@ export default function SettingsNotifications() {
           ) : null}
         </VStack>
       </BaseCard>
+
+      {leadPrefs?.canMuteLeadAlerts ? (
+        <BaseCard title="Lead alert mute" titleAlign="start" variant="outline">
+          <VStack space={3} alignItems="stretch">
+            <Text fontSize="sm" color={muted}>
+              Silence pushes you only get because you’re an event lead. If
+              you’re also on room/zone coverage, those alerts still notify you.
+            </Text>
+            <Text fontSize="sm" color={text}>
+              {leadPrefs.muteUntil
+                ? `Muted until ${new Date(leadPrefs.muteUntil).toLocaleString()}`
+                : "Not muted"}
+            </Text>
+            <HStack space={2} flexWrap="wrap">
+              <BaseButton
+                title="1 hour"
+                variety="tertiary"
+                btnWidth="auto"
+                size="sm"
+                isDisabled={leadBusy}
+                onPress={() =>
+                  void onLeadMute(
+                    new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+                  )
+                }
+              />
+              <BaseButton
+                title="Rest of day"
+                variety="tertiary"
+                btnWidth="auto"
+                size="sm"
+                isDisabled={leadBusy}
+                onPress={() => void onLeadMute(endOfLocalDay().toISOString())}
+              />
+              <BaseButton
+                title="Clear"
+                variety="secondary"
+                btnWidth="auto"
+                size="sm"
+                isDisabled={leadBusy || !leadPrefs.muteUntil}
+                onPress={() => void onLeadMute(null)}
+              />
+            </HStack>
+          </VStack>
+        </BaseCard>
+      ) : null}
     </ScreenLayout>
   );
 }

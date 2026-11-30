@@ -73,3 +73,23 @@ export async function assignStaff(
     headers: { Authorization: `Bearer ${token}` },
   });
 }
+
+export type UpdateRosterAssignmentData = {
+  eventRank: number;
+  /** When set, also updates workspace membership tier (owner-only on API). */
+  workspaceRoleRank?: number;
+};
+
+export async function updateRosterAssignment(
+  token: string,
+  eventId: string,
+  assignmentId: string,
+  data: UpdateRosterAssignmentData,
+): Promise<void> {
+  const api = getApiClient();
+  await api.patch(
+    `/events/${eventId}/roster/assignments/${encodeURIComponent(assignmentId)}`,
+    data,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+}

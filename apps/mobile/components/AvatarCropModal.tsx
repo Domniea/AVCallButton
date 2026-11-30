@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Image,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -14,6 +15,8 @@ import {
   GestureHandlerRootView,
 } from "react-native-gesture-handler";
 import Animated, {
+  runOnJS,
+  runOnUI,
   useAnimatedStyle,
   useSharedValue,
 } from "react-native-reanimated";
@@ -121,36 +124,49 @@ export function AvatarCropModal({
     ],
   }));
 
+  const performCrop = useCallback(
+    (S: number, tx: number, ty: number) => {
+      if (!source || cropDiameter <= 0) return;
+      setBusy(true);
+      setError(null);
+
+      const cropSize = cropDiameter / (baseScale * S);
+      const originX = source.width / 2 - cropSize / 2 - tx / (baseScale * S);
+      const originY = source.height / 2 - cropSize / 2 - ty / (baseScale * S);
+
+      void (async () => {
+        try {
+          const picked = await cropAvatarRegion(source, {
+            originX,
+            originY,
+            size: cropSize,
+            outputSize: OUTPUT_SIZE,
+          });
+          onConfirm(picked);
+        } catch (err) {
+          setError(
+            err instanceof Error ? err.message : "Could not crop photo.",
+          );
+        } finally {
+          setBusy(false);
+        }
+      })();
+    },
+    [baseScale, cropDiameter, onConfirm, source],
+  );
+
   const onUse = useCallback(() => {
     if (!source || cropDiameter <= 0 || busy) return;
-    setBusy(true);
-    setError(null);
-
-    const S = scale.value;
-    const tx = translateX.value;
-    const ty = translateY.value;
-    const cropSize = cropDiameter / (baseScale * S);
-    const originX = source.width / 2 - cropSize / 2 - tx / (baseScale * S);
-    const originY = source.height / 2 - cropSize / 2 - ty / (baseScale * S);
-
-    void (async () => {
-      try {
-        const picked = await cropAvatarRegion(source, {
-          originX,
-          originY,
-          size: cropSize,
-          outputSize: OUTPUT_SIZE,
-        });
-        onConfirm(picked);
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Could not crop photo.",
-        );
-      } finally {
-        setBusy(false);
-      }
+    // Snapshot transform on the UI thread — reading shared values from JS on
+    // Android (esp. New Arch) can stall or return stale values mid-gesture.
+    runOnUI(() => {
+      "worklet";
+      const S = scale.value;
+      const tx = translateX.value;
+      const ty = translateY.value;
+      runOnJS(performCrop)(S, tx, ty);
     })();
-  }, [baseScale, busy, cropDiameter, onConfirm, source]);
+  }, [busy, cropDiameter, performCrop, scale, source, translateX, translateY]);
 
   const cx = layout.width / 2;
   const cy = layout.height / 2;
@@ -173,8 +189,10 @@ export function AvatarCropModal({
       visible={source != null}
       animationType="slide"
       presentationStyle="fullScreen"
+      statusBarTranslucent={Platform.OS === "android"}
       onRequestClose={onCancel}
     >
+      {/* Android Modals sit outside the app GH root — wrap content so pan/pinch work. */}
       <GestureHandlerRootView style={styles.flex}>
         <View
           style={[
@@ -227,6 +245,7 @@ export function AvatarCropModal({
             {source && imageBase ? (
               <GestureDetector gesture={composed}>
                 <Animated.View
+                  collapsable={false}
                   style={[
                     styles.imageWrap,
                     {
@@ -240,7 +259,10 @@ export function AvatarCropModal({
                 >
                   <Image
                     source={{ uri: source.uri }}
-                    style={styles.image}
+                    style={{
+                      width: imageBase.width,
+                      height: imageBase.height,
+                    }}
                     resizeMode="stretch"
                   />
                 </Animated.View>
@@ -327,10 +349,6 @@ const styles = StyleSheet.create({
   imageWrap: {
     position: "absolute",
   },
-  image: {
-    width: "100%",
-    height: "100%",
-  },
   hint: {
     color: "rgba(248,250,252,0.7)",
     fontSize: 13,
@@ -346,7 +364,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   busy: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(0,0,0,0.25)",

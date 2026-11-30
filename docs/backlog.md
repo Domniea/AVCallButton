@@ -169,6 +169,7 @@ After role chooser: attendee path gets categories (AV / lights / furniture / tem
 - [x] P0 Lead alert push mute (timed snooze on Alerts tab)  
 - [x] P0 Claim + Need backup (API + mobile Alerts/room detail; Claim when coverage≥2)  
 - [x] Chat inbox cleanup — Event / Zones▾ / DMs▾ (mobile + web)  
+- [x] Swipe to hide DMs (per-user; history kept; resurfaces on new message / reopen)  
 - [x] Profile display name + chat sender labels (first + last initial) + initials avatar  
 - [x] Post-auth profile onboarding gate (name required; photo picker preview)  
 - [ ] P1 Persist profile photo (S3 avatar upload; replace initials when set)  

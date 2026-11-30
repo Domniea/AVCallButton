@@ -5,7 +5,9 @@ import {
   logoutThunk,
   fetchMeThunk,
   updateMeThunk,
+  updatePushPrefsThunk,
   completeAvatarUploadThunk,
+  deleteAccountThunk,
 } from "./auth.thunks";
 
 export type AppUser = {
@@ -13,6 +15,8 @@ export type AppUser = {
   email: string;
   displayName: string | null;
   avatarUrl: string | null;
+  alertPushEnabled: boolean;
+  chatPushEnabled: boolean;
 };
 
 export type AuthStatus =
@@ -91,6 +95,27 @@ const authSlice = createSlice({
       })
       .addCase(completeAvatarUploadThunk.rejected, (state, action) => {
         state.error = action.payload ?? "Could not save profile photo";
+      })
+
+      .addCase(updatePushPrefsThunk.fulfilled, (state, action) => {
+        if (state.user) {
+          state.user.alertPushEnabled = action.payload.alertPushEnabled;
+          state.user.chatPushEnabled = action.payload.chatPushEnabled;
+        }
+        state.error = null;
+      })
+      .addCase(updatePushPrefsThunk.rejected, (state, action) => {
+        state.error =
+          action.payload ?? "Could not update notification preferences";
+      })
+
+      .addCase(deleteAccountThunk.fulfilled, (state) => {
+        state.user = null;
+        state.status = "unauthenticated";
+        state.error = null;
+      })
+      .addCase(deleteAccountThunk.rejected, (state, action) => {
+        state.error = action.payload ?? "Could not delete account";
       })
 
       .addCase(logoutThunk.fulfilled, (state) => {

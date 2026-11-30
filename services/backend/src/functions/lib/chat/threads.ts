@@ -7,6 +7,7 @@ import {
 } from "../prismaClient";
 import { roleRank } from "../permissions";
 import { prisma } from "../prisma";
+import { clearThreadHiddenForUser } from "./hide";
 
 type DbClient = Prisma.TransactionClient | typeof prisma;
 
@@ -143,6 +144,13 @@ export async function getOrCreateDmThread(
 
   await addThreadMember(db, { threadId: thread.id, userId: params.userIdA });
   await addThreadMember(db, { threadId: thread.id, userId: params.userIdB });
+
+  // Opening a DM unhides it for the opener only (other party's hide stays until
+  // a new message arrives).
+  await clearThreadHiddenForUser(db, {
+    threadId: thread.id,
+    userId: params.userIdA,
+  });
 
   return thread;
 }

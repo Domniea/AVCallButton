@@ -1,5 +1,6 @@
 import type { ChatMessage, Prisma } from "@prisma/client";
 
+import { clearThreadHiddenForAllMembers } from "./hide";
 import { prisma } from "../prisma";
 
 type DbClient = Prisma.TransactionClient | typeof prisma;
@@ -99,6 +100,9 @@ export async function createThreadMessage(
     where: { id: params.threadId },
     data: { updatedAt: new Date() },
   });
+
+  // New activity resurfaces the thread for anyone who hid it from their inbox.
+  await clearThreadHiddenForAllMembers(db, { threadId: params.threadId });
 
   return message;
 }

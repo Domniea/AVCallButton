@@ -6,7 +6,7 @@ export type ChatMessage = {
   id: string;
   threadId: string;
   senderId: string;
-  /** Short label stamped at send — e.g. "Ada L." */
+  /** Short label stamped at send — e.g. "Sevro B." */
   senderDisplayName: string | null;
   /** Fresh presigned URL when the sender has a profile photo. */
   senderAvatarUrl?: string | null;
@@ -155,6 +155,25 @@ export async function markThreadRead(
   const res = await api.post<MarkThreadReadResponse>(
     `/chat/threads/${threadId}/read`,
     { messageId },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return res.data;
+}
+
+export type HideDmThreadResponse = {
+  threadId: string;
+  hidden: boolean;
+};
+
+/** Hide a DM from the caller's inbox (history kept; resurfaces on new message). */
+export async function hideDmThread(
+  token: string,
+  threadId: string,
+): Promise<HideDmThreadResponse> {
+  const api = getApiClient();
+  const res = await api.post<HideDmThreadResponse>(
+    `/chat/threads/${threadId}/hide`,
+    {},
     { headers: { Authorization: `Bearer ${token}` } },
   );
   return res.data;

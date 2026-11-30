@@ -198,6 +198,17 @@ export function applyChatInboxRealtimeMessage(
   myUserId: string | undefined,
 ) {
   if (!cachedWorkspaceId || !cachedEventId || !cachedThreads) return;
+
+  // Hidden DMs are absent from cache; server unhides on new messages — refetch.
+  if (!cachedThreads.some((row) => row.id === message.threadId)) {
+    void fetchAndSyncChatInbox(cachedWorkspaceId, cachedEventId).catch(
+      (err) => {
+        console.error("Failed to refresh inbox after new message:", err);
+      },
+    );
+    return;
+  }
+
   let next = applyInboxRealtimeMessage(cachedThreads, message, myUserId);
   if (next === cachedThreads) return;
 
@@ -224,6 +235,19 @@ export function clearChatThreadUnread(threadId: string) {
 
   const next = cachedThreads.slice();
   next[index] = { ...prev, unreadCount: 0 };
+  localEpoch += 1;
+  applyThreads(cachedWorkspaceId, cachedEventId, next);
+}
+
+/** Drop a thread from the cached inbox after the caller hides a DM. */
+export function removeChatThreadFromInbox(threadId: string) {
+  if (!cachedWorkspaceId || !cachedEventId || !cachedThreads) return;
+  const index = cachedThreads.findIndex((row) => row.id === threadId);
+  if (index < 0) return;
+  const next = [
+    ...cachedThreads.slice(0, index),
+    ...cachedThreads.slice(index + 1),
+  ];
   localEpoch += 1;
   applyThreads(cachedWorkspaceId, cachedEventId, next);
 }

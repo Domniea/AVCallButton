@@ -14,6 +14,19 @@ export type UpsertDeviceTokenInput = {
   token: string;
 };
 
+export async function listDeviceTokens(
+  authToken: string,
+): Promise<DeviceTokenRecord[]> {
+  const api = getApiClient();
+  const res = await api.get<{ deviceTokens: DeviceTokenRecord[] }>(
+    "/me/device-tokens",
+    {
+      headers: { Authorization: `Bearer ${authToken}` },
+    },
+  );
+  return res.data.deviceTokens ?? [];
+}
+
 export async function upsertDeviceToken(
   authToken: string,
   input: UpsertDeviceTokenInput,
@@ -27,6 +40,16 @@ export async function upsertDeviceToken(
     },
   );
   return res.data.deviceToken;
+}
+
+export async function deleteDeviceToken(
+  authToken: string,
+  deviceTokenId: string,
+): Promise<void> {
+  const api = getApiClient();
+  await api.delete(`/me/device-tokens/${encodeURIComponent(deviceTokenId)}`, {
+    headers: { Authorization: `Bearer ${authToken}` },
+  });
 }
 
 export type TestPushResult = {

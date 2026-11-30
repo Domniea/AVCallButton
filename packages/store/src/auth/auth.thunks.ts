@@ -8,9 +8,12 @@ import {
 import { fetchAuthSession } from "aws-amplify/auth";
 import {
   completeAvatarUpload,
+  deleteAccount,
   fetchMe,
   updateMe,
+  updatePushPrefs,
   type MeResponse,
+  type PushPrefs,
 } from "./auth.api";
 import type { AppUser } from "./authSlice";
 
@@ -20,6 +23,8 @@ function toAppUser(me: MeResponse): AppUser {
     email: me.email,
     displayName: me.displayName,
     avatarUrl: me.avatarUrl,
+    alertPushEnabled: me.alertPushEnabled,
+    chatPushEnabled: me.chatPushEnabled,
   };
 }
 
@@ -70,6 +75,21 @@ export const updateMeThunk = createAsyncThunk<
   }
 });
 
+export const updatePushPrefsThunk = createAsyncThunk<
+  PushPrefs,
+  Partial<PushPrefs>,
+  { rejectValue: string }
+>("auth/updatePushPrefs", async (prefs, { rejectWithValue }) => {
+  try {
+    const token = await getIdToken();
+    if (!token) return rejectWithValue("No access token");
+    return await updatePushPrefs(token, prefs);
+  } catch (err) {
+    console.error("updatePushPrefsThunk failed:", err);
+    return rejectWithValue("Could not update notification preferences");
+  }
+});
+
 export const completeAvatarUploadThunk = createAsyncThunk<
   AppUser,
   { key: string; contentType: string },
@@ -82,6 +102,22 @@ export const completeAvatarUploadThunk = createAsyncThunk<
   } catch (err) {
     console.error("completeAvatarUploadThunk failed:", err);
     return rejectWithValue("Could not save profile photo");
+  }
+});
+
+export const deleteAccountThunk = createAsyncThunk<
+  void,
+  void,
+  { rejectValue: string }
+>("auth/deleteAccount", async (_, { rejectWithValue }) => {
+  try {
+    const token = await getIdToken();
+    if (!token) return rejectWithValue("No access token");
+    await deleteAccount(token);
+    await amplifyLogout();
+  } catch (err) {
+    console.error("deleteAccountThunk failed:", err);
+    return rejectWithValue("Could not delete account");
   }
 });
 

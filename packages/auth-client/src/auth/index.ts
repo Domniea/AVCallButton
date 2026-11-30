@@ -5,4 +5,5 @@ export * from "./confirmSignup";
 export * from "./normalizeAuthState";
 export * from "./forgotPassword";
 export * from "./resetPassword";
+export * from "./updatePassword";
 export * from "./getIdToken";

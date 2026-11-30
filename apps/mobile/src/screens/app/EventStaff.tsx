@@ -1,13 +1,23 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Text, VStack } from "../../../components/ui/layout";
 import { useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
+import { useSelector } from "react-redux";
 
-import { fetchRosterThunk } from "@av/store";
+import type { RootState, RosterAssignment } from "@av/store";
+import {
+  fetchRosterThunk,
+  fetchWorkspaceRolesThunk,
+  updateRosterAssignmentThunk,
+} from "@av/store";
+import { roleRank } from "@av/store/src/permissions";
+import { hasPermissionForRank } from "@av/store/src/permissions";
 
+import { BaseBottomSheet } from "../../../components/BaseBottomSheet";
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseCard } from "../../../components/BaseCard";
 import { LoadingScreen } from "../../../components/LoadingScreen";
+import { RankOptionPicker } from "../../../components/RankOptionPicker";
 import { ScreenLayout } from "../../../components/ScreenLayout";
 import { useThemeColors } from "../../../hooks/useThemeColors";
 import {
@@ -16,6 +26,7 @@ import {
 } from "../../event/eventHelpers";
 import { StaffRow } from "../../event/EventUi";
 import { useEventScreenData } from "../../event/useEventScreenData";
+import { rankOptionsFromRoles } from "../../lib/workspaceRoleLabels";
 import type { DashStackParamList } from "../../navigation/types";
 import AssignStaffModal from "./AssignStaffModal";
 
@@ -25,8 +36,26 @@ type EventStaffRoute = RouteProp<DashStackParamList, "eventStaff">;
 export default function EventStaffScreen() {
   const route = useRoute<EventStaffRoute>();
   const { workspaceId, eventId } = route.params;
-  const { muted } = useThemeColors();
+  const { muted, text } = useThemeColors();
   const [isAssignStaffOpen, setIsAssignStaffOpen] = useState(false);
+  const [editing, setEditing] = useState<RosterAssignment | null>(null);
+  const [draftRank, setDraftRank] = useState(roleRank.crew);
+  const [savingRank, setSavingRank] = useState(false);
+  const [rankError, setRankError] = useState<string | null>(null);
+
+  const myWorkspaceRank = useSelector((state: RootState) => {
+    const ws = state.workspace.workspaces.find(
+      (w) => w.workspaceId === workspaceId,
+    );
+    return ws?.roleRank ?? 0;
+  });
+  const workspaceRoles = useSelector(
+    (state: RootState) => state.workspace.rolesByWorkspaceId[workspaceId],
+  );
+  const canChangeWorkspaceRole = hasPermissionForRank(
+    myWorkspaceRank,
+    "workspace:changeRole",
+  );
 
   const {
     authStatus,
@@ -39,6 +68,60 @@ export default function EventStaffScreen() {
     rosterFetchError,
     dispatch,
   } = useEventScreenData(workspaceId, eventId);
+
+  useEffect(() => {
+    void dispatch(fetchWorkspaceRolesThunk({ workspaceId }));
+  }, [dispatch, workspaceId]);
+
+  const openChangeRole = useCallback((row: RosterAssignment) => {
+    setEditing(row);
+    setDraftRank(row.eventRank);
+    setRankError(null);
+  }, []);
+
+  const rankOptions = useMemo(() => {
+    const ceiling = Math.min(myWorkspaceRank, roleRank.manager);
+    return rankOptionsFromRoles(
+      [roleRank.guest, roleRank.crew, roleRank.lead, roleRank.manager],
+      workspaceRoles,
+    ).filter((o) => o.rank <= ceiling);
+  }, [myWorkspaceRank, workspaceRoles]);
+
+  const onSaveRank = useCallback(() => {
+    if (!editing) return;
+    setSavingRank(true);
+    setRankError(null);
+    void dispatch(
+      updateRosterAssignmentThunk({
+        eventId,
+        assignmentId: editing.id,
+        data: {
+          eventRank: draftRank,
+          // Owners can also fix accidental workspace tier (e.g. both set to 10).
+          ...(canChangeWorkspaceRole
+            ? { workspaceRoleRank: draftRank }
+            : {}),
+        },
+      }),
+    )
+      .unwrap()
+      .then(async () => {
+        await dispatch(fetchRosterThunk(eventId)).unwrap();
+        setEditing(null);
+      })
+      .catch((err: unknown) => {
+        setRankError(
+          typeof err === "string" ? err : "Could not update role.",
+        );
+      })
+      .finally(() => setSavingRank(false));
+  }, [
+    canChangeWorkspaceRole,
+    dispatch,
+    draftRank,
+    editing,
+    eventId,
+  ]);
 
   if (authStatus === "idle" || authStatus === "loading") {
     return <LoadingScreen message="Checking session…" />;
@@ -108,7 +191,12 @@ export default function EventStaffScreen() {
                     key={a.id}
                     email={a.email}
                     subtitle={assignmentSubtitle(a)}
-                    badge={a.role ?? "Assigned"}
+                    badge={a.roleName || a.role || "Assigned"}
+                    onChangeRole={
+                      a.userId
+                        ? () => openChangeRole(a)
+                        : undefined
+                    }
                   />
                 ))}
                 {pendingInvites.map((p) => (
@@ -131,9 +219,57 @@ export default function EventStaffScreen() {
 
       <AssignStaffModal
         isOpen={isAssignStaffOpen}
+        workspaceId={workspaceId}
         eventId={eventId}
         onClose={() => setIsAssignStaffOpen(false)}
       />
+
+      <BaseBottomSheet
+        isOpen={editing != null}
+        onClose={() => setEditing(null)}
+        title="Change role"
+        subtitle={
+          editing?.email
+            ? canChangeWorkspaceRole
+              ? `${editing.email} · updates workspace + event rank`
+              : `${editing.email} · event rank only`
+            : undefined
+        }
+        showCancel
+      >
+        <VStack space={4} px={4} pb={4} alignItems="stretch">
+          <RankOptionPicker
+            label="Role"
+            value={draftRank}
+            options={rankOptions}
+            hint={
+              canChangeWorkspaceRole
+                ? "As owner you can demote an accidental Owner/Lead down to Crew."
+                : "Sets this person’s event rank (must stay at or below their workspace tier)."
+            }
+            onChange={setDraftRank}
+          />
+          {rankError ? (
+            <Text fontSize="sm" color="red.500">
+              {rankError}
+            </Text>
+          ) : null}
+          <BaseButton
+            title={savingRank ? "Saving…" : "Save role"}
+            variety="primary"
+            btnWidth="100%"
+            isDisabled={savingRank}
+            onPress={onSaveRank}
+          />
+          <Text fontSize="xs" color={muted}>
+            Current: {editing?.roleName ?? "—"} (event rank{" "}
+            {editing?.eventRank ?? "—"})
+          </Text>
+          <Text fontSize="xs" color={text}>
+            You can’t change your own rank here.
+          </Text>
+        </VStack>
+      </BaseBottomSheet>
     </>
   );
 }

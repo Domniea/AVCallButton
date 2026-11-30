@@ -18,6 +18,7 @@ import {
   type LastSession,
 } from "../../lib/lastSession";
 import { canDeleteEvent } from "../../lib/viewMode";
+import { workspaceDisplayName } from "../../lib/workspaceDisplayName";
 import type { MainStackParamList } from "../../navigation/types";
 
 type Nav = NativeStackNavigationProp<MainStackParamList, "settingsEvent">;
@@ -114,9 +115,9 @@ export default function SettingsEvent() {
                 ? "An event is selected, but details haven’t loaded yet."
                 : "No event selected."}
           </Text>
-          {activeWorkspace?.name ? (
+          {activeWorkspace ? (
             <Text fontSize="sm" color={muted}>
-              Workspace: {activeWorkspace.name}
+              Workspace: {workspaceDisplayName(activeWorkspace)}
             </Text>
           ) : null}
           {canDelete ? (

@@ -29,7 +29,9 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
       },
     });
 
-    const workspaces = memberships.map(membershipToDashboardWorkspace);
+    const workspaces = memberships.map((m) =>
+      membershipToDashboardWorkspace(m, userId),
+    );
 
     return {
       statusCode: 200,

@@ -13,6 +13,7 @@ import { prisma } from "../lib/prisma";
 import {
   getUserProfile,
   presignAvatarUrl,
+  pushPrefsFromProfile,
   setUserAvatar,
 } from "../lib/userProfile";
 import {
@@ -29,11 +30,14 @@ import {
 
 async function meWithAvatar(userId: string, email: string) {
   const profile = await getUserProfile(prisma, userId);
+  const push = pushPrefsFromProfile(profile);
   return {
     id: userId,
     email,
     displayName: profile?.displayName ?? null,
     avatarUrl: await presignAvatarUrl(profile),
+    alertPushEnabled: push.alertPushEnabled,
+    chatPushEnabled: push.chatPushEnabled,
   };
 }
 

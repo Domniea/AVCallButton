@@ -1,14 +1,34 @@
-import React from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { Switch } from "react-native";
 
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseCard } from "../../../components/BaseCard";
 import { ScreenLayout } from "../../../components/ScreenLayout";
-import { HStack, Text, useColorMode } from "../../../components/ui/layout";
+import {
+  HStack,
+  Text,
+  VStack,
+  useColorMode,
+} from "../../../components/ui/layout";
 import { useThemeColors } from "../../../hooks/useThemeColors";
+import {
+  getReopenLastEvent,
+  setReopenLastEvent,
+} from "../../lib/appPreferences";
 
 export default function SettingsAppearance() {
   const { colorMode, setColorMode } = useColorMode();
-  const { muted } = useThemeColors();
+  const { text, muted, primary } = useThemeColors();
+  const [reopenLast, setReopenLast] = useState(true);
+
+  useEffect(() => {
+    void getReopenLastEvent().then(setReopenLast);
+  }, []);
+
+  const onToggleReopen = useCallback((value: boolean) => {
+    setReopenLast(value);
+    void setReopenLastEvent(value);
+  }, []);
 
   return (
     <ScreenLayout title="Appearance" showBack showMenu={false} maxW="640">
@@ -28,6 +48,24 @@ export default function SettingsAppearance() {
             variety={colorMode === "dark" ? "primary" : "secondary"}
             btnWidth="auto"
             onPress={() => setColorMode("dark")}
+          />
+        </HStack>
+      </BaseCard>
+
+      <BaseCard title="Launch" titleAlign="start" variant="outline">
+        <HStack alignItems="center" justifyContent="space-between">
+          <VStack flex={1} space={0.5} pr={3}>
+            <Text fontSize="md" fontWeight="semibold" color={text}>
+              Reopen last event
+            </Text>
+            <Text fontSize="sm" color={muted}>
+              Jump straight into your last workspace event after sign-in
+            </Text>
+          </VStack>
+          <Switch
+            value={reopenLast}
+            onValueChange={onToggleReopen}
+            trackColor={{ true: primary }}
           />
         </HStack>
       </BaseCard>

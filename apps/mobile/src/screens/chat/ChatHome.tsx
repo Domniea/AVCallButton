@@ -6,8 +6,9 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useDispatch, useSelector } from "react-redux";
 import { Ionicons } from "@expo/vector-icons";
 
+import { getIdToken } from "@av/auth-client";
 import type { AppDispatch, ChatInboxItem, RootState } from "@av/store";
-import { fetchEventsThunk, fetchRosterThunk } from "@av/store";
+import { fetchEventsThunk, fetchRosterThunk, hideDmThread } from "@av/store";
 import {
   defaultSectionOpen,
   formatMessagePreview,
@@ -23,10 +24,12 @@ import { BasePill } from "../../../components/BasePill";
 import { ListRow } from "../../../components/ListRow";
 import { LoadingScreen } from "../../../components/LoadingScreen";
 import { ScreenLayout } from "../../../components/ScreenLayout";
+import { SwipeHideDmRow } from "../../../components/SwipeHideDmRow";
 import { useThemeColors } from "../../../hooks/useThemeColors";
 import {
   fetchAndSyncChatInbox,
   getCachedChatInbox,
+  removeChatThreadFromInbox,
   subscribeChatInbox,
 } from "../../lib/chat/chatUnreadTotal";
 import {
@@ -263,11 +266,24 @@ export default function ChatHome() {
     [emailByUserId, navigation],
   );
 
-  const renderThreadRow = (item: ChatInboxItem) => {
+  const hideDm = useCallback(async (threadId: string) => {
+    removeChatThreadFromInbox(threadId);
+    setThreads((prev) => prev.filter((row) => row.id !== threadId));
+    try {
+      const token = await getIdToken();
+      if (!token) throw new Error("No session token");
+      await hideDmThread(token, threadId);
+    } catch (err) {
+      console.error("Failed to hide DM:", err);
+      setError("Could not hide conversation. Pull to refresh.");
+      await loadInbox({ silent: true });
+    }
+  }, [loadInbox]);
+
+  const renderThreadRow = (item: ChatInboxItem, opts?: { swipeHide?: boolean }) => {
     const title = threadTitle(item, emailByUserId);
-    return (
+    const row = (
       <ListRow
-        key={item.id}
         compact
         title={title}
         subtitle={formatMessagePreview(item)}
@@ -285,6 +301,21 @@ export default function ChatHome() {
           ) : null
         }
       />
+    );
+
+    if (!opts?.swipeHide) {
+      return <React.Fragment key={item.id}>{row}</React.Fragment>;
+    }
+
+    return (
+      <SwipeHideDmRow
+        key={item.id}
+        onHide={() => {
+          void hideDm(item.id);
+        }}
+      >
+        {row}
+      </SwipeHideDmRow>
     );
   };
 
@@ -385,7 +416,9 @@ export default function ChatHome() {
                 onToggle={() => setZonesOpen((v) => !v)}
               />
               {zonesOpen ? (
-                <VStack space={1}>{grouped.zones.map(renderThreadRow)}</VStack>
+                <VStack space={1}>
+                  {grouped.zones.map((item) => renderThreadRow(item))}
+                </VStack>
               ) : (
                 <Text fontSize="xs" color={muted}>
                   {zonesUnread > 0
@@ -406,7 +439,11 @@ export default function ChatHome() {
                 onToggle={() => setDmsOpen((v) => !v)}
               />
               {dmsOpen ? (
-                <VStack space={1}>{grouped.dms.map(renderThreadRow)}</VStack>
+                <VStack space={1}>
+                  {grouped.dms.map((item) =>
+                    renderThreadRow(item, { swipeHide: true }),
+                  )}
+                </VStack>
               ) : (
                 <Text fontSize="xs" color={muted}>
                   {dmsUnread > 0

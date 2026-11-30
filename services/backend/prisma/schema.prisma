@@ -403,6 +403,8 @@ model ChatThreadMember {
   status            MembershipStatus @default(ACTIVE)
   lastReadMessageId String?
   mutedUntil        DateTime?
+  /// Per-user inbox hide (DMs). Null = visible. Cleared on reopen or new message.
+  hiddenAt          DateTime?
   joinedAt          DateTime         @default(now())
 
   thread          ChatThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
@@ -418,7 +420,7 @@ model ChatMessage {
   id                 String    @id @default(uuid())
   threadId           String
   senderId           String
-  /// Snapshot at send time — "Ada L." style label for group chat.
+  /// Snapshot at send time — "Sevro B." style label for group chat.
   senderDisplayName  String?
   body               String
   createdAt          DateTime  @default(now())
@@ -439,6 +441,9 @@ model UserProfile {
   /// S3 object key in the uploads bucket (`avatars/{userId}/…`).
   avatarKey         String?
   avatarContentType String?
+  /// Global push switches (defaults on). Lead mute remains event-scoped.
+  alertPushEnabled  Boolean  @default(true)
+  chatPushEnabled   Boolean  @default(true)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 }

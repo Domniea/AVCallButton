@@ -1,5 +1,6 @@
 import { prisma } from "../prisma";
 import { DevicePlatform } from "../prismaClient";
+import { filterUserIdsForPushType } from "../userProfile";
 import { sendExpoPush } from "./expoPush";
 import { sendWebPush } from "./webPush";
 import type { PushNotification } from "./types";
@@ -16,10 +17,25 @@ async function deleteStaleDeviceTokens(tokens: string[]): Promise<void> {
   });
 }
 
+function pushTypeFromNotification(
+  notification: PushNotification,
+): "alert" | "chat" | null {
+  const type = notification.data?.type;
+  if (type === "alert") return "alert";
+  if (type === "chat") return "chat";
+  return null;
+}
+
 /** Fan out a push notification to all registered devices for the given users. */
 export async function notifyUsers(params: NotifyUsersParams): Promise<void> {
-  const userIds = [...new Set(params.userIds.filter(Boolean))];
+  let userIds = [...new Set(params.userIds.filter(Boolean))];
   if (userIds.length === 0) return;
+
+  const pushType = pushTypeFromNotification(params.notification);
+  if (pushType) {
+    userIds = await filterUserIdsForPushType(prisma, userIds, pushType);
+    if (userIds.length === 0) return;
+  }
 
   const deviceTokens = await prisma.deviceToken.findMany({
     where: { userId: { in: userIds } },

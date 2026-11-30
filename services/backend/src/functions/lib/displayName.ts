@@ -13,7 +13,7 @@ export function parseDisplayName(value: unknown): string | null {
 
 /**
  * iOS Messages–style sender label: first name + last initial.
- * "Ada Lovelace" → "Ada L." · single token stays as-is.
+ * "Sevro Barca" → "Sevro B." · single token stays as-is.
  */
 export function shortSenderLabel(displayName: string): string {
   const parts = displayName.trim().split(/\s+/).filter(Boolean);

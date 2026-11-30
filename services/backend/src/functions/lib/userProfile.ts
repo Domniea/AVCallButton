@@ -97,3 +97,82 @@ export async function resolveSenderDisplayName(
   if (profile?.displayName) return shortSenderLabel(profile.displayName);
   return senderLabelFromEmail(params.email);
 }
+
+export type UserPushPrefs = {
+  alertPushEnabled: boolean;
+  chatPushEnabled: boolean;
+};
+
+export function pushPrefsFromProfile(
+  profile: Pick<UserProfile, "alertPushEnabled" | "chatPushEnabled"> | null,
+): UserPushPrefs {
+  return {
+    alertPushEnabled: profile?.alertPushEnabled ?? true,
+    chatPushEnabled: profile?.chatPushEnabled ?? true,
+  };
+}
+
+export async function upsertUserPushPrefs(
+  db: DbClient,
+  params: {
+    userId: string;
+    email?: string | null;
+    alertPushEnabled?: boolean;
+    chatPushEnabled?: boolean;
+  },
+): Promise<UserProfile> {
+  const existing = await getUserProfile(db, params.userId);
+  const alertPushEnabled =
+    params.alertPushEnabled ?? existing?.alertPushEnabled ?? true;
+  const chatPushEnabled =
+    params.chatPushEnabled ?? existing?.chatPushEnabled ?? true;
+
+  if (existing) {
+    return db.userProfile.update({
+      where: { userId: params.userId },
+      data: { alertPushEnabled, chatPushEnabled },
+    });
+  }
+
+  const displayName =
+    parseDisplayName(senderLabelFromEmail(params.email)) ??
+    parseDisplayName("Crew") ??
+    "Crew";
+
+  return db.userProfile.create({
+    data: {
+      userId: params.userId,
+      displayName,
+      alertPushEnabled,
+      chatPushEnabled,
+    },
+  });
+}
+
+/** Drop users who disabled this push channel. Missing profile = allow. */
+export async function filterUserIdsForPushType(
+  db: DbClient,
+  userIds: string[],
+  type: "alert" | "chat",
+): Promise<string[]> {
+  const unique = [...new Set(userIds.filter(Boolean))];
+  if (unique.length === 0) return [];
+
+  const profiles = await db.userProfile.findMany({
+    where: { userId: { in: unique } },
+    select: {
+      userId: true,
+      alertPushEnabled: true,
+      chatPushEnabled: true,
+    },
+  });
+  const byId = new Map(profiles.map((p) => [p.userId, p]));
+
+  return unique.filter((userId) => {
+    const profile = byId.get(userId);
+    if (!profile) return true;
+    return type === "alert"
+      ? profile.alertPushEnabled
+      : profile.chatPushEnabled;
+  });
+}

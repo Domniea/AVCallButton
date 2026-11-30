@@ -1,4 +1,5 @@
 import { getApiClient } from "./client";
+import type { Role } from "../permissions";
 
 export type MemberLookupFound = {
   found: true;
@@ -36,4 +37,19 @@ export async function lookupMemberByEmail(
     },
   );
   return res.data;
+}
+
+/** Owner-only workspace tier change (`PATCH .../members/{userId}`). */
+export async function updateMemberWorkspaceRole(
+  token: string,
+  workspaceId: string,
+  userId: string,
+  role: Role,
+): Promise<void> {
+  const api = getApiClient();
+  await api.patch(
+    `/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}`,
+    { role },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
 }

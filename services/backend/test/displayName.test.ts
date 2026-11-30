@@ -8,7 +8,7 @@ import {
 
 describe("shortSenderLabel", () => {
   it("formats first name + last initial", () => {
-    expect(shortSenderLabel("Ada Lovelace")).toBe("Ada L.");
+    expect(shortSenderLabel("Sevro Barca")).toBe("Sevro B.");
     expect(shortSenderLabel("  mary ann evans  ")).toBe("mary E.");
   });
 
@@ -19,7 +19,7 @@ describe("shortSenderLabel", () => {
 
 describe("parseDisplayName", () => {
   it("trims and rejects empty", () => {
-    expect(parseDisplayName("  Ada  Lovelace ")).toBe("Ada Lovelace");
+    expect(parseDisplayName("  Sevro  Barca ")).toBe("Sevro Barca");
     expect(parseDisplayName("   ")).toBeNull();
     expect(parseDisplayName(12)).toBeNull();
   });
@@ -27,7 +27,7 @@ describe("parseDisplayName", () => {
 
 describe("senderLabelFromEmail", () => {
   it("uses the local part token", () => {
-    expect(senderLabelFromEmail("ada.lovelace@example.com")).toBe("Ada");
+    expect(senderLabelFromEmail("sevro.barca@example.com")).toBe("Sevro");
     expect(senderLabelFromEmail(null)).toBe("Someone");
   });
 });

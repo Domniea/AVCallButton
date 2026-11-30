@@ -6,7 +6,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 
 import type { AppDispatch, RootState } from "@av/store";
-import { fetchEventsThunk, fetchWorkspacesThunk } from "@av/store";
+import {
+  fetchEventsThunk,
+  fetchWorkspacesThunk,
+  hasPermissionForRank,
+} from "@av/store";
 import { logoutThunk } from "@av/store/src/auth";
 
 import { BaseButton } from "../../../components/BaseButton";
@@ -14,15 +18,20 @@ import { BaseCard } from "../../../components/BaseCard";
 import { ListRow } from "../../../components/ListRow";
 import { ScreenLayout } from "../../../components/ScreenLayout";
 import { UserAvatar } from "../../../components/UserAvatar";
-import { HStack, Text, VStack, useColorMode } from "../../../components/ui/layout";
+import {
+  HStack,
+  Text,
+  VStack,
+  useColorMode,
+} from "../../../components/ui/layout";
 import { useThemeColors } from "../../../hooks/useThemeColors";
 import {
   clearLastSession,
   getLastSession,
   type LastSession,
 } from "../../lib/lastSession";
-import { canDeleteEvent } from "../../lib/viewMode";
 import type { MainStackParamList } from "../../navigation/types";
+import { workspaceDisplayName } from "../../lib/workspaceDisplayName";
 import { navigateToWorkspaceSelector } from "../../navigation/navigateToWorkspaceSelector";
 
 type SettingsNav = NativeStackNavigationProp<MainStackParamList, "settings">;
@@ -74,10 +83,6 @@ export default function Settings() {
     (w) => w.workspaceId === session?.workspaceId,
   );
   const currentEvent = events.find((e) => e.id === session?.eventId);
-  const showEventRow =
-    session != null &&
-    activeWorkspace != null &&
-    canDeleteEvent(activeWorkspace.roleRank);
 
   const onLogout = async () => {
     try {
@@ -95,6 +100,8 @@ export default function Settings() {
 
   const headerName =
     user?.displayName?.trim() || user?.email || user?.id || "Account";
+
+  const notifSubtitle = `Device permission: ${permission}`;
 
   return (
     <ScreenLayout title="Settings" showBack showMenu={false} maxW="640">
@@ -116,8 +123,8 @@ export default function Settings() {
             </Text>
             <Text fontSize="sm" color={muted} numberOfLines={1}>
               {user?.email ??
-                (activeWorkspace?.name
-                  ? `${activeWorkspace.name}${currentEvent?.name ? ` · ${currentEvent.name}` : ""}`
+                (activeWorkspace
+                  ? `${workspaceDisplayName(activeWorkspace)}${currentEvent?.name ? ` · ${currentEvent.name}` : ""}`
                   : "Account & preferences")}
             </Text>
           </VStack>
@@ -131,26 +138,53 @@ export default function Settings() {
           onPress={() => navigation.navigate("settingsProfile")}
         />
         <ListRow
+          title="Account"
+          subtitle="Password and delete account"
+          onPress={() => navigation.navigate("settingsAccount")}
+        />
+        <ListRow
           title="Appearance"
           subtitle={colorMode === "dark" ? "Dark" : "Light"}
           onPress={() => navigation.navigate("settingsAppearance")}
         />
         <ListRow
           title="Notifications"
-          subtitle={`Permission: ${permission}`}
+          subtitle={notifSubtitle}
           onPress={() => navigation.navigate("settingsNotifications")}
         />
-        {showEventRow || session ? (
+        <ListRow
+          title="Devices"
+          subtitle="Revoke push on lost phones"
+          onPress={() => navigation.navigate("settingsDevices")}
+        />
+        {session ? (
           <ListRow
             title="Current event"
             subtitle={currentEvent?.name ?? "Manage selected event"}
             onPress={() => navigation.navigate("settingsEvent")}
           />
         ) : null}
+        {activeWorkspace &&
+        hasPermissionForRank(activeWorkspace.roleRank, "workspace:update") ? (
+          <ListRow
+            title="Workspace"
+            subtitle={
+              activeWorkspace.type === "org"
+                ? `${workspaceDisplayName(activeWorkspace)} · name & ranks`
+                : `${workspaceDisplayName(activeWorkspace)} · rank names`
+            }
+            onPress={() => navigation.navigate("settingsWorkspace")}
+          />
+        ) : null}
         <ListRow
           title="Developer"
           subtitle="Testing tools"
           onPress={() => navigation.navigate("devMenu")}
+        />
+        <ListRow
+          title="About"
+          subtitle="Version, privacy, support"
+          onPress={() => navigation.navigate("settingsAbout")}
         />
       </VStack>
 

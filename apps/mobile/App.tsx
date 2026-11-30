@@ -2,6 +2,7 @@ import "react-native-get-random-values";
 
 import React, { useEffect } from "react";
 import { StyleSheet } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ClientProviders } from "./providers/ClientProvidersWrapper";
 import RootNavigator from "./src/navigation/RootNavigator";
 
@@ -29,14 +30,16 @@ export default function App() {
   }, []);
 
   return (
-    <ClientProviders>
-      <RootNavigator />
-    </ClientProviders>
+    <GestureHandlerRootView style={styles.root}>
+      <ClientProviders>
+        <RootNavigator />
+      </ClientProviders>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
   },
 });

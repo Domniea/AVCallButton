@@ -16,6 +16,7 @@ import { ScreenLayout } from "../../../components/ScreenLayout";
 import { useThemeColors } from "../../../hooks/useThemeColors";
 import { useViewMode } from "../../hooks/useViewMode";
 import { resolveViewMode } from "../../lib/viewMode";
+import { getReopenLastEvent } from "../../lib/appPreferences";
 import { clearLastSession, getLastSession } from "../../lib/lastSession";
 import { workspaceDisplayName } from "../../lib/workspaceDisplayName";
 import { navigateToEventHome } from "../../navigation/navigateToWorkspaceSelector";
@@ -57,6 +58,9 @@ export default function WorkspaceSelector() {
           navigation.navigate("invite", { token: inviteToken });
           return;
         }
+
+        const reopen = await getReopenLastEvent();
+        if (!reopen) return;
 
         const session = await getLastSession();
         if (!session) return;

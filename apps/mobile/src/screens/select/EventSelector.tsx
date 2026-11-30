@@ -157,7 +157,8 @@ export default function EventSelector() {
             />
           )}
 
-          {eventsFetchStatus === "loading" && (
+          {(eventsFetchStatus === "loading" || !eventsMatchRoute) &&
+            eventsFetchStatus !== "failed" && (
             <Text fontSize="sm" color={muted} mt={canCreateShow ? 3 : 0}>
               Loading events…
             </Text>

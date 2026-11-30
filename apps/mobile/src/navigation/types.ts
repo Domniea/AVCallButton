@@ -50,9 +50,13 @@ export type MainStackParamList = {
   /** Settings hub (pre-event + via event drawer). */
   settings: undefined;
   settingsProfile: undefined;
+  settingsAccount: undefined;
   settingsAppearance: undefined;
   settingsNotifications: undefined;
+  settingsDevices: undefined;
   settingsEvent: undefined;
+  settingsWorkspace: undefined;
+  settingsAbout: undefined;
   /** Developer tools (from Settings). */
   devMenu: undefined;
   /** Optional `token` when opened via deep link while signed in */

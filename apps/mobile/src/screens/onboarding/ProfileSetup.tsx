@@ -170,7 +170,7 @@ export default function ProfileSetup() {
               onSubmitEditing={onContinue}
             />
             <Text style={[styles.hint, { color: muted }]}>
-              Shown in group chat as first name + last initial (e.g. Ada L.).
+              Shown in group chat as first name + last initial (e.g. Sevro B.).
             </Text>
             {user?.email ? (
               <Text style={[styles.hint, { color: muted }]}>{user.email}</Text>

@@ -5,10 +5,14 @@ import WorkspaceSelector from "../screens/select/WorkspaceSelector";
 import EventSelector from "../screens/select/EventSelector";
 import CrewEventSelector from "../screens/select/CrewEventSelector";
 import Settings from "../screens/settings/Settings";
+import SettingsAbout from "../screens/settings/SettingsAbout";
+import SettingsAccount from "../screens/settings/SettingsAccount";
 import SettingsAppearance from "../screens/settings/SettingsAppearance";
+import SettingsDevices from "../screens/settings/SettingsDevices";
 import SettingsEvent from "../screens/settings/SettingsEvent";
 import SettingsNotifications from "../screens/settings/SettingsNotifications";
 import SettingsProfile from "../screens/settings/SettingsProfile";
+import SettingsWorkspace from "../screens/settings/SettingsWorkspace";
 import DevMenu from "../screens/dev/DevMenu";
 import Invite from "../screens/auth/Invite";
 import EventShellNavigator from "./EventShellNavigator";
@@ -34,12 +38,16 @@ export default function MainNavigator() {
       <Stack.Screen name="crewEventSelector" component={CrewEventSelector} />
       <Stack.Screen name="settings" component={Settings} />
       <Stack.Screen name="settingsProfile" component={SettingsProfile} />
+      <Stack.Screen name="settingsAccount" component={SettingsAccount} />
       <Stack.Screen name="settingsAppearance" component={SettingsAppearance} />
       <Stack.Screen
         name="settingsNotifications"
         component={SettingsNotifications}
       />
+      <Stack.Screen name="settingsDevices" component={SettingsDevices} />
       <Stack.Screen name="settingsEvent" component={SettingsEvent} />
+      <Stack.Screen name="settingsWorkspace" component={SettingsWorkspace} />
+      <Stack.Screen name="settingsAbout" component={SettingsAbout} />
       <Stack.Screen name="devMenu" component={DevMenu} />
       <Stack.Screen name="invite" component={Invite} />
       <Stack.Screen

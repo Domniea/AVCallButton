@@ -5,6 +5,13 @@ export type MeResponse = {
   email: string;
   displayName: string | null;
   avatarUrl: string | null;
+  alertPushEnabled: boolean;
+  chatPushEnabled: boolean;
+};
+
+export type PushPrefs = {
+  alertPushEnabled: boolean;
+  chatPushEnabled: boolean;
 };
 
 export type RequestAvatarUploadInput = {
@@ -26,6 +33,8 @@ function normalizeMe(data: MeResponse): MeResponse {
     email: data.email,
     displayName: data.displayName ?? null,
     avatarUrl: data.avatarUrl ?? null,
+    alertPushEnabled: data.alertPushEnabled !== false,
+    chatPushEnabled: data.chatPushEnabled !== false,
   };
 }
 
@@ -50,6 +59,27 @@ export async function updateMe(
     },
   });
   return normalizeMe(res.data);
+}
+
+export async function updatePushPrefs(
+  token: string,
+  data: Partial<PushPrefs>,
+): Promise<PushPrefs> {
+  const api = getApiClient();
+  const res = await api.put<PushPrefs>("/me/push-prefs", data, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return {
+    alertPushEnabled: res.data.alertPushEnabled !== false,
+    chatPushEnabled: res.data.chatPushEnabled !== false,
+  };
+}
+
+export async function deleteAccount(token: string): Promise<void> {
+  const api = getApiClient();
+  await api.delete("/account", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
 }
 
 export async function requestAvatarUpload(

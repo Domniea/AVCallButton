@@ -5,7 +5,9 @@ import {
   assignStaff,
   AssignStaffData,
   fetchEventRoster,
+  updateRosterAssignment,
   type EventRosterResponse,
+  type UpdateRosterAssignmentData,
 } from "../api/roster.api";
 import { withRetry } from "../api/retry";
 import type { RootState } from "../createStore";
@@ -96,3 +98,41 @@ export const assignStaffThunk = createAsyncThunk<
     return rejectWithValue("Could not assign staff");
   }
 });
+
+export const updateRosterAssignmentThunk = createAsyncThunk<
+  string,
+  {
+    eventId: string;
+    assignmentId: string;
+    data: UpdateRosterAssignmentData;
+  },
+  { rejectValue: string }
+>(
+  "roster/updateAssignment",
+  async ({ eventId, assignmentId, data }, { rejectWithValue }) => {
+    try {
+      const token = await getIdToken();
+      if (!token) {
+        return rejectWithValue("No session token");
+      }
+      await updateRosterAssignment(token, eventId, assignmentId, data);
+      return eventId;
+    } catch (err) {
+      console.error("updateRosterAssignmentThunk failed:", err);
+      const message =
+        err &&
+        typeof err === "object" &&
+        "response" in err &&
+        err.response &&
+        typeof err.response === "object" &&
+        "data" in err.response &&
+        err.response.data &&
+        typeof err.response.data === "object" &&
+        "error" in err.response.data &&
+        typeof err.response.data.error === "string"
+          ? err.response.data.error
+          : "Could not update staff rank";
+      return rejectWithValue(message);
+    }
+  },
+);

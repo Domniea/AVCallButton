@@ -6,6 +6,7 @@ import {
   formatEventMeta,
   formatMyCoverage,
 } from "../../lib/mappers/me";
+import { displayWorkspaceName } from "../../lib/mappers/workspace";
 import { prisma } from "../../lib/prisma";
 import { badRequest, forbidden, serverError } from "../../lib/responses";
 
@@ -54,7 +55,7 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
         event: formatEventMeta(entry.event),
         workspace: {
           id: entry.event.workspace.id,
-          name: entry.event.workspace.name,
+          name: displayWorkspaceName(entry.event.workspace, userId),
         },
         ...coverage,
       }),

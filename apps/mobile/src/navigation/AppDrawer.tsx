@@ -12,13 +12,20 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 
-import type { RootState } from "@av/store";
+import type { AppDispatch, RootState, WorkspaceSummary } from "@av/store";
+import { fetchWorkspacesThunk, setActiveWorkspace } from "@av/store";
 
+import { WorkspaceMark } from "../../components/WorkspaceMark";
 import { useViewMode } from "../hooks/useViewMode";
-import { getLastSession, type LastSession } from "../lib/lastSession";
+import {
+  clearLastSession,
+  getLastSession,
+  type LastSession,
+} from "../lib/lastSession";
 import { canAccessAdminDash, resolveViewMode } from "../lib/viewMode";
+import { workspaceDisplayName } from "../lib/workspaceDisplayName";
 import { useEventDrawer } from "./EventDrawerContext";
 import type { MainStackParamList } from "./types";
 
@@ -41,10 +48,12 @@ type DrawerItem = {
 export function AppDrawer() {
   const { isOpen, closeDrawer } = useEventDrawer();
   const navigation = useNavigation<DrawerNav>();
+  const dispatch = useDispatch<AppDispatch>();
   const insets = useSafeAreaInsets();
   const slide = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
   const [visible, setVisible] = useState(false);
   const [session, setSession] = useState<LastSession | null>(null);
+  const [workspaceSheetOpen, setWorkspaceSheetOpen] = useState(false);
 
   const { viewMode } = useViewMode();
   const workspaces = useSelector(
@@ -56,7 +65,8 @@ export function AppDrawer() {
   useEffect(() => {
     if (!isOpen) return;
     void getLastSession().then(setSession).catch(() => setSession(null));
-  }, [isOpen]);
+    void dispatch(fetchWorkspacesThunk());
+  }, [isOpen, dispatch]);
 
   useEffect(() => {
     if (isOpen) {
@@ -68,6 +78,7 @@ export function AppDrawer() {
       }).start();
       return;
     }
+    setWorkspaceSheetOpen(false);
     Animated.timing(slide, {
       toValue: -DRAWER_WIDTH,
       duration: 180,
@@ -92,6 +103,43 @@ export function AppDrawer() {
     },
     [closeDrawer],
   );
+
+  const openWorkspaceSwitcher = useCallback(() => {
+    // Keep drawer open; sheet renders as a top layer inside the same Modal.
+    setWorkspaceSheetOpen(true);
+  }, []);
+
+  const openWorkspaceEvents = useCallback(
+    (ws: WorkspaceSummary) => {
+      setWorkspaceSheetOpen(false);
+      dispatch(setActiveWorkspace(ws.workspaceId));
+      // Drop old event session so MainTabs hooks don't refetch the previous workspace.
+      void clearLastSession();
+      const nextMode = resolveViewMode(ws.roleRank, viewMode);
+      const admin =
+        nextMode === "admin" && canAccessAdminDash(ws.roleRank);
+      runAndClose(() => {
+        if (admin) {
+          navigation.navigate("eventSelector", {
+            workspaceId: ws.workspaceId,
+          });
+        } else {
+          navigation.navigate("crewEventSelector", {
+            workspaceId: ws.workspaceId,
+          });
+        }
+      });
+    },
+    [dispatch, navigation, runAndClose, viewMode],
+  );
+
+  const onDrawerRequestClose = useCallback(() => {
+    if (workspaceSheetOpen) {
+      setWorkspaceSheetOpen(false);
+      return;
+    }
+    closeDrawer();
+  }, [closeDrawer, workspaceSheetOpen]);
 
   const goTab = useCallback(
     (
@@ -185,120 +233,219 @@ export function AppDrawer() {
       visible={visible}
       transparent
       animationType="none"
-      onRequestClose={closeDrawer}
+      onRequestClose={onDrawerRequestClose}
       statusBarTranslucent
     >
-      <View style={styles.root}>
-        <Pressable style={styles.backdrop} onPress={closeDrawer} />
-        <Animated.View
-          style={[
-            styles.panel,
-            {
-              width: DRAWER_WIDTH,
-              paddingTop: insets.top + 16,
-              paddingBottom: insets.bottom + 16,
-              transform: [{ translateX: slide }],
-            },
-          ]}
-        >
-          <View style={styles.brandBlock}>
-            <Text style={styles.brand}>AV Call</Text>
-            <Text style={styles.brandSub} numberOfLines={1}>
-              {event?.name ?? "No event selected"}
-            </Text>
-            {workspace?.name ? (
-              <Text style={styles.brandMeta} numberOfLines={1}>
-                {workspace.name}
+      {/* Full-screen host so the sheet can cover drawer + tabs. */}
+      <View style={styles.host}>
+        <View style={styles.root}>
+          <Animated.View
+            style={[
+              styles.panel,
+              {
+                width: DRAWER_WIDTH,
+                paddingTop: insets.top + 16,
+                paddingBottom: insets.bottom + 16,
+                transform: [{ translateX: slide }],
+              },
+            ]}
+          >
+            <View style={styles.brandBlock}>
+              <Text style={styles.brand}>AV Call</Text>
+              <Text style={styles.brandSub} numberOfLines={1}>
+                {event?.name ?? "No event selected"}
               </Text>
-            ) : null}
-          </View>
+              {workspace ? (
+                <Pressable
+                  onPress={openWorkspaceSwitcher}
+                  style={({ pressed }) => [
+                    styles.workspaceSwitch,
+                    pressed && styles.navItemPressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Switch workspace"
+                >
+                  <WorkspaceMark
+                    name={workspaceDisplayName(workspace)}
+                    type={workspace.type}
+                    size={32}
+                  />
+                  <View style={styles.workspaceSwitchText}>
+                    <Text style={styles.workspaceSwitchLabel} numberOfLines={1}>
+                      {workspaceDisplayName(workspace)}
+                    </Text>
+                    <Text style={styles.workspaceSwitchHint}>
+                      Tap to switch
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-down" size={18} color="#D0D5DD" />
+                </Pressable>
+              ) : null}
+            </View>
 
-          <View style={styles.eventInfo}>
-            <Text style={styles.sectionLabel}>Event</Text>
-            <Text style={styles.infoLine}>
-              Status: {event?.status ?? "—"}
-            </Text>
-            {event?.location ? (
-              <Text style={styles.infoLine}>Location: {event.location}</Text>
-            ) : null}
-            {event?.venue ? (
-              <Text style={styles.infoLine}>Venue: {event.venue}</Text>
-            ) : null}
-            <Text style={styles.infoLine} numberOfLines={1}>
-              Signed in: {displayName}
-            </Text>
-          </View>
+            <View style={styles.eventInfo}>
+              <Text style={styles.sectionLabel}>Event</Text>
+              <Text style={styles.infoLine}>
+                Status: {event?.status ?? "—"}
+              </Text>
+              {event?.location ? (
+                <Text style={styles.infoLine}>
+                  Location: {event.location}
+                </Text>
+              ) : null}
+              {event?.venue ? (
+                <Text style={styles.infoLine}>Venue: {event.venue}</Text>
+              ) : null}
+              <Text style={styles.infoLine} numberOfLines={1}>
+                Signed in: {displayName}
+              </Text>
+            </View>
 
-          <View style={styles.nav}>
-            {items.map((item) => (
+            <View style={styles.nav}>
+              {items.map((item) => (
+                <Pressable
+                  key={item.key}
+                  onPress={item.onPress}
+                  style={({ pressed }) => [
+                    styles.navItem,
+                    pressed && styles.navItemPressed,
+                  ]}
+                >
+                  <Ionicons name={item.icon} size={20} color="#E4E7EC" />
+                  <Text style={styles.navLabel}>{item.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={styles.footer}>
               <Pressable
-                key={item.key}
-                onPress={item.onPress}
+                onPress={() =>
+                  runAndClose(() => {
+                    if (!session) {
+                      navigation.navigate("workspaceSelector");
+                      return;
+                    }
+                    if (isLead) {
+                      navigation.navigate("eventSelector", {
+                        workspaceId: session.workspaceId,
+                      });
+                    } else {
+                      navigation.navigate("crewEventSelector", {
+                        workspaceId: session.workspaceId,
+                      });
+                    }
+                  })
+                }
                 style={({ pressed }) => [
                   styles.navItem,
                   pressed && styles.navItemPressed,
                 ]}
               >
-                <Ionicons name={item.icon} size={20} color="#E4E7EC" />
-                <Text style={styles.navLabel}>{item.label}</Text>
+                <Ionicons
+                  name="swap-horizontal-outline"
+                  size={20}
+                  color={ACCENT}
+                />
+                <Text style={[styles.navLabel, { color: ACCENT }]}>
+                  Switch event
+                </Text>
               </Pressable>
-            ))}
-          </View>
+            </View>
+          </Animated.View>
 
-          <View style={styles.footer}>
+          {/* Remaining screen — tap to dismiss (more reliable than absolute backdrop). */}
+          <Pressable
+            style={styles.dismissArea}
+            onPress={onDrawerRequestClose}
+            accessibilityRole="button"
+            accessibilityLabel="Close menu"
+          />
+        </View>
+
+        {workspaceSheetOpen ? (
+          <View style={styles.sheetLayer}>
             <Pressable
-              onPress={() =>
-                runAndClose(() => {
-                  if (!session) {
-                    navigation.navigate("workspaceSelector");
-                    return;
-                  }
-                  if (isLead) {
-                    navigation.navigate("eventSelector", {
-                      workspaceId: session.workspaceId,
-                    });
-                  } else {
-                    navigation.navigate("crewEventSelector", {
-                      workspaceId: session.workspaceId,
-                    });
-                  }
-                })
-              }
-              style={({ pressed }) => [
-                styles.navItem,
-                pressed && styles.navItemPressed,
+              style={styles.sheetScrim}
+              onPress={() => setWorkspaceSheetOpen(false)}
+            />
+            <View
+              style={[
+                styles.sheetCard,
+                { paddingBottom: Math.max(insets.bottom, 16) },
               ]}
             >
-              <Ionicons
-                name="swap-horizontal-outline"
-                size={20}
-                color={ACCENT}
-              />
-              <Text style={[styles.navLabel, { color: ACCENT }]}>
-                Switch event
+              <View style={styles.sheetHandle} />
+              <Text style={styles.sheetTitle}>Workspaces</Text>
+              <Text style={styles.sheetSubtitle}>
+                Pick a workspace, then choose an event
               </Text>
-            </Pressable>
+              {workspaces.map((ws) => {
+                const label = workspaceDisplayName(ws);
+                const current = ws.workspaceId === workspace?.workspaceId;
+                return (
+                  <Pressable
+                    key={ws.workspaceId}
+                    onPress={() => openWorkspaceEvents(ws)}
+                    style={({ pressed }) => [
+                      styles.sheetRow,
+                      pressed && styles.sheetRowPressed,
+                    ]}
+                  >
+                    <WorkspaceMark name={label} type={ws.type} size={36} />
+                    <View style={styles.sheetRowText}>
+                      <Text
+                        style={[
+                          styles.sheetRowLabel,
+                          current && styles.sheetRowLabelActive,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {current ? `✓ ${label}` : label}
+                      </Text>
+                      <Text style={styles.sheetRowMeta}>
+                        {ws.type === "org" ? "Org" : "Personal"}
+                        {ws.eventCount > 0
+                          ? ` · ${ws.eventCount} events`
+                          : ""}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+              <Pressable
+                onPress={() => setWorkspaceSheetOpen(false)}
+                style={({ pressed }) => [
+                  styles.sheetCancel,
+                  pressed && styles.sheetRowPressed,
+                ]}
+              >
+                <Text style={styles.sheetCancelLabel}>Cancel</Text>
+              </Pressable>
+            </View>
           </View>
-        </Animated.View>
+        ) : null}
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  host: {
+    flex: 1,
+  },
   root: {
     flex: 1,
     flexDirection: "row",
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(0,0,0,0.45)",
+  },
+  dismissArea: {
+    flex: 1,
+    height: "100%",
   },
   panel: {
     height: "100%",
     backgroundColor: NAVY,
     paddingHorizontal: 16,
-    zIndex: 2,
   },
   brandBlock: {
     marginBottom: 20,
@@ -316,9 +463,30 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
   },
-  brandMeta: {
+  workspaceSwitch: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "stretch",
+    gap: 10,
+    marginTop: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    backgroundColor: "rgba(255,255,255,0.06)",
+  },
+  workspaceSwitchText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  workspaceSwitchLabel: {
+    color: "#F8F9FB",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  workspaceSwitchHint: {
     color: NAVY_MUTED,
-    fontSize: 12,
+    fontSize: 11,
   },
   eventInfo: {
     marginBottom: 16,
@@ -364,5 +532,93 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: "rgba(255,255,255,0.12)",
     paddingTop: 12,
+  },
+  sheetLayer: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    justifyContent: "flex-end",
+    zIndex: 20,
+    elevation: 20,
+  },
+  sheetScrim: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: "rgba(0,0,0,0.35)",
+  },
+  sheetCard: {
+    width: "100%",
+    backgroundColor: "#FFFFFF",
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    paddingTop: 8,
+    paddingHorizontal: 8,
+    maxHeight: "78%",
+  },
+  sheetHandle: {
+    alignSelf: "center",
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "rgba(128,128,128,0.45)",
+    marginBottom: 8,
+  },
+  sheetTitle: {
+    textAlign: "center",
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#667085",
+    paddingHorizontal: 16,
+    paddingTop: 4,
+  },
+  sheetSubtitle: {
+    textAlign: "center",
+    fontSize: 12,
+    color: "#98A2B3",
+    paddingHorizontal: 20,
+    paddingBottom: 10,
+  },
+  sheetRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+  },
+  sheetRowPressed: {
+    backgroundColor: "rgba(0,0,0,0.04)",
+  },
+  sheetRowText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  sheetRowLabel: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#101828",
+  },
+  sheetRowLabelActive: {
+    color: ACCENT,
+  },
+  sheetRowMeta: {
+    marginTop: 2,
+    fontSize: 12,
+    color: "#667085",
+  },
+  sheetCancel: {
+    marginTop: 4,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  sheetCancelLabel: {
+    fontSize: 16,
+    fontWeight: "500",
+    color: "#667085",
   },
 });

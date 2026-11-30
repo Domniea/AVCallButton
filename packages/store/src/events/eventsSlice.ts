@@ -15,6 +15,8 @@ type EventsState = {
   events: EventSummary[];
   fetchStatus: EventsFetchStatus;
   fetchError: string | null;
+  /** Drop stale responses when switching workspaces quickly. */
+  fetchRequestId: string | null;
 };
 
 const initialState: EventsState = {
@@ -22,6 +24,7 @@ const initialState: EventsState = {
   events: [],
   fetchStatus: "idle",
   fetchError: null,
+  fetchRequestId: null,
 };
 
 const eventsSlice = createSlice({
@@ -33,6 +36,7 @@ const eventsSlice = createSlice({
       state.events = [];
       state.fetchStatus = "idle";
       state.fetchError = null;
+      state.fetchRequestId = null;
     },
   },
   extraReducers: (builder) => {
@@ -42,14 +46,17 @@ const eventsSlice = createSlice({
         state.fetchStatus = "loading";
         state.fetchError = null;
         state.events = [];
+        state.fetchRequestId = action.meta.requestId;
       })
       .addCase(fetchEventsThunk.fulfilled, (state, action) => {
+        if (state.fetchRequestId !== action.meta.requestId) return;
         state.workspaceId = action.payload.workspaceId;
         state.events = action.payload.events;
         state.fetchStatus = "succeeded";
         state.fetchError = null;
       })
       .addCase(fetchEventsThunk.rejected, (state, action) => {
+        if (state.fetchRequestId !== action.meta.requestId) return;
         state.fetchStatus = "failed";
         state.fetchError = action.payload ?? "Could not load events";
         state.events = [];

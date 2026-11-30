@@ -15,6 +15,12 @@ export type {
 } from "./alertBoardAbly";
 export { applyInboxRealtimeMessage } from "./applyInboxRealtimeMessage";
 export {
+  defaultSectionOpen,
+  groupChatInbox,
+  sectionUnreadCount,
+} from "./groupInbox";
+export type { GroupedChatInbox } from "./groupInbox";
+export {
   formatMessagePreview,
   formatUpdatedAt,
   threadTitle,

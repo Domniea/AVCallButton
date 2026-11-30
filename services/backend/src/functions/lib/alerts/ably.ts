@@ -7,7 +7,11 @@ export function eventAlertBoardChannelName(eventId: string): string {
 /** Clients treat this as an invalidation signal and refetch the board. */
 export const ALERT_BOARD_INVALIDATED_EVENT = "alert-board.invalidated";
 
-export type AlertBoardInvalidationAction = "created" | "resolved";
+export type AlertBoardInvalidationAction =
+  | "created"
+  | "resolved"
+  | "claimed"
+  | "backup_requested";
 
 export type AlertBoardInvalidationPayload = {
   eventId: string;

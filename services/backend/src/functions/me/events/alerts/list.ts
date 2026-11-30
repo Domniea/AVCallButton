@@ -1,5 +1,6 @@
 import type { APIGatewayProxyHandlerV2WithJWTAuthorizer } from "aws-lambda";
 
+import { countRoomCoverageMembers } from "../../../lib/alerts/coverageRecipients";
 import { formatAlert } from "../../../lib/alerts/formatAlert";
 import { ACTIVE_ALERT_STATUSES } from "../../../lib/alerts/projection";
 import { sortEventAlerts } from "../../../lib/alerts/sortEventAlerts";
@@ -61,11 +62,24 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
 
     const sorted = sortEventAlerts([...activeRows, ...resolvedRows]);
 
+    const coverageCountByRoom = new Map<string, number>();
+    await Promise.all(
+      [...new Set(sorted.map((row) => row.roomId))].map(async (roomId) => {
+        const room = sorted.find((row) => row.roomId === roomId)?.room;
+        const count = await countRoomCoverageMembers({
+          roomId,
+          zoneId: room?.zone?.id ?? room?.zoneId ?? null,
+        });
+        coverageCountByRoom.set(roomId, count);
+      }),
+    );
+
     const alerts = sorted.map((row) => ({
       ...formatAlert(row),
       roomName: row.room.name,
       zoneId: row.room.zone?.id ?? row.room.zoneId ?? null,
       zoneName: row.room.zone?.name ?? null,
+      coverageMemberCount: coverageCountByRoom.get(row.roomId) ?? 0,
     }));
 
     const counts = {

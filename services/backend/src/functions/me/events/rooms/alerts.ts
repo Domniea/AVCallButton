@@ -1,5 +1,6 @@
 import type { APIGatewayProxyHandlerV2WithJWTAuthorizer } from "aws-lambda";
 
+import { countRoomCoverageMembers } from "../../../lib/alerts/coverageRecipients";
 import { formatAlert } from "../../../lib/alerts/formatAlert";
 import { ACTIVE_ALERT_STATUSES } from "../../../lib/alerts/projection";
 import { assertRosterEntry } from "../../../lib/assertRosterEntry";
@@ -52,6 +53,11 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
       return a.createdAt.getTime() - b.createdAt.getTime();
     });
 
+    const coverageMemberCount = await countRoomCoverageMembers({
+      roomId: room.id,
+      zoneId: room.zone?.id ?? room.zoneId,
+    });
+
     return {
       statusCode: 200,
       body: JSON.stringify({
@@ -64,8 +70,12 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
           currentAlertId: room.currentAlertId,
           activeAlertCount: room.activeAlertCount,
           statusUpdatedAt: room.statusUpdatedAt?.toISOString() ?? null,
+          coverageMemberCount,
         },
-        alerts: alerts.map(formatAlert),
+        alerts: alerts.map((row) => ({
+          ...formatAlert(row),
+          coverageMemberCount,
+        })),
       }),
     };
   } catch (error) {

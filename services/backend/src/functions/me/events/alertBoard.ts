@@ -52,6 +52,8 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
               status: true,
               createdAt: true,
               requesterType: true,
+              acknowledgedBy: true,
+              backupRequestedAt: true,
             },
           });
 
@@ -83,6 +85,9 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
                 status: driving.status,
                 createdAt: driving.createdAt.toISOString(),
                 requesterType: driving.requesterType ?? null,
+                acknowledgedBy: driving.acknowledgedBy ?? null,
+                backupRequestedAt:
+                  driving.backupRequestedAt?.toISOString() ?? null,
               }
             : null,
         };

@@ -9,10 +9,12 @@ import { Badge, Box, HStack, Text, VStack } from "@chakra-ui/react";
 import { getIdToken } from "@av/auth-client";
 import {
   applyInboxRealtimeMessage,
+  defaultSectionOpen,
   formatMessagePreview,
   formatUpdatedAt,
+  groupChatInbox,
+  sectionUnreadCount,
   threadTitle,
-  threadTypeLabel,
   useChatInboxRealtime,
 } from "@av/chat";
 import type {
@@ -56,6 +58,9 @@ export function ChatInboxPanel({
   const [threads, setThreads] = useState<ChatInboxItem[]>([]);
   const [status, setStatus] = useState<LoadStatus>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [zonesOpen, setZonesOpen] = useState(true);
+  const [dmsOpen, setDmsOpen] = useState(true);
+  const [sectionDefaultsReady, setSectionDefaultsReady] = useState(false);
 
   const activeThreadId = useMemo(() => {
     if (!pathname.startsWith(chatBasePath)) return null;
@@ -158,6 +163,138 @@ export function ChatInboxPanel({
   }, [authStatus, workspaceId, eventId]);
 
   const unreadTotal = threads.reduce((sum, t) => sum + t.unreadCount, 0);
+  const grouped = useMemo(() => groupChatInbox(threads), [threads]);
+  const zonesUnread = sectionUnreadCount(grouped.zones);
+  const dmsUnread = sectionUnreadCount(grouped.dms);
+
+  useEffect(() => {
+    setSectionDefaultsReady(false);
+  }, [eventId]);
+
+  useEffect(() => {
+    if (sectionDefaultsReady || threads.length === 0) return;
+    setZonesOpen(defaultSectionOpen(grouped.zones, 3));
+    setDmsOpen(defaultSectionOpen(grouped.dms, 2));
+    setSectionDefaultsReady(true);
+    // Only seed open/closed once per event populate — not when poll replaces thread arrays.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [threads.length, eventId, sectionDefaultsReady]);
+
+  const renderThreadLink = (
+    item: ChatInboxItem,
+    opts?: { titleOverride?: string },
+  ) => {
+    const title = opts?.titleOverride ?? threadTitle(item, emailByUserId);
+    const href = `${chatBasePath}/${item.id}?title=${encodeURIComponent(title)}`;
+    const unread = item.unreadCount > 0;
+    const active = activeThreadId === item.id;
+    return (
+      <Link key={item.id} href={href} style={{ textDecoration: "none" }}>
+        <HStack
+          gap={3}
+          px={4}
+          py={3}
+          bg={active ? "bg" : unread ? "bg" : "transparent"}
+          _hover={{ bg: "bg" }}
+          transition="background 0.12s ease"
+          borderLeftWidth={3}
+          borderLeftColor={
+            active
+              ? "buttonPrimaryBg"
+              : unread
+                ? "buttonPrimaryBg"
+                : "transparent"
+          }
+          opacity={active ? 1 : unread ? 1 : 0.92}
+        >
+          <ChatAvatar label={title} />
+          <Box minW={0} flex={1}>
+            <HStack justify="space-between" gap={2} align="baseline">
+              <Text
+                fontSize="sm"
+                fontWeight={unread || active ? "semibold" : "medium"}
+                color="text"
+                truncate
+              >
+                {title}
+              </Text>
+              <Text fontSize="2xs" color="gray.500" flexShrink={0}>
+                {formatUpdatedAt(item.updatedAt)}
+              </Text>
+            </HStack>
+            <HStack justify="space-between" gap={2} mt={0.5} align="center">
+              <Text fontSize="xs" color="gray.500" truncate>
+                {formatMessagePreview(item)}
+              </Text>
+              {unread ? (
+                <Badge
+                  size="sm"
+                  variant="solid"
+                  colorPalette="blue"
+                  flexShrink={0}
+                >
+                  {item.unreadCount > 99 ? "99+" : String(item.unreadCount)}
+                </Badge>
+              ) : null}
+            </HStack>
+          </Box>
+        </HStack>
+      </Link>
+    );
+  };
+
+  const renderSectionHeader = (
+    label: string,
+    count: number,
+    unread: number,
+    open: boolean,
+    onToggle: () => void,
+  ) => {
+    if (count === 0) return null;
+    return (
+      <Box
+        w="100%"
+        px={4}
+        py={2}
+        bg="surface"
+        borderBottomWidth="1px"
+        borderColor="cardBorder"
+        cursor="pointer"
+        onClick={onToggle}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onToggle();
+          }
+        }}
+        _hover={{ bg: "bg" }}
+      >
+        <HStack justify="space-between" align="center" gap={2}>
+          <Text
+            fontSize="2xs"
+            fontWeight="semibold"
+            color="gray.500"
+            textTransform="uppercase"
+            letterSpacing="0.06em"
+          >
+            {label} · {count}
+          </Text>
+          <HStack gap={2} align="center">
+            {unread > 0 ? (
+              <Badge size="sm" variant="solid" colorPalette="blue">
+                {unread > 99 ? "99+" : String(unread)}
+              </Badge>
+            ) : null}
+            <Text fontSize="xs" color="gray.500">
+              {open ? "▾" : "▸"}
+            </Text>
+          </HStack>
+        </HStack>
+      </Box>
+    );
+  };
 
   return (
     <VStack align="stretch" gap={0} h="100%" minH={0}>
@@ -219,77 +356,53 @@ export function ChatInboxPanel({
         ) : null}
 
         {threads.length > 0 ? (
-          <VStack align="stretch" gap={0} divideY="1px" divideColor="cardBorder">
-            {threads.map((item) => {
-              const title = threadTitle(item, emailByUserId);
-              const href = `${chatBasePath}/${item.id}?title=${encodeURIComponent(title)}`;
-              const unread = item.unreadCount > 0;
-              const active = activeThreadId === item.id;
-              return (
-                <Link
-                  key={item.id}
-                  href={href}
-                  style={{ textDecoration: "none" }}
-                >
-                  <HStack
-                    gap={3}
-                    px={4}
-                    py={3}
-                    bg={active ? "bg" : unread ? "bg" : "transparent"}
-                    _hover={{ bg: "bg" }}
-                    transition="background 0.12s ease"
-                    borderLeftWidth={3}
-                    borderLeftColor={
-                      active
-                        ? "buttonPrimaryBg"
-                        : unread
-                          ? "buttonPrimaryBg"
-                          : "transparent"
-                    }
-                    opacity={active ? 1 : unread ? 1 : 0.92}
+          <VStack align="stretch" gap={0}>
+            {grouped.event ? (
+              <VStack align="stretch" gap={0}>
+                <Box px={4} py={2} borderBottomWidth="1px" borderColor="cardBorder">
+                  <Text
+                    fontSize="2xs"
+                    fontWeight="semibold"
+                    color="gray.500"
+                    textTransform="uppercase"
+                    letterSpacing="0.06em"
                   >
-                    <ChatAvatar label={title} />
-                    <Box minW={0} flex={1}>
-                      <HStack justify="space-between" gap={2} align="baseline">
-                        <Text
-                          fontSize="sm"
-                          fontWeight={unread || active ? "semibold" : "medium"}
-                          color="text"
-                          truncate
-                        >
-                          {title}
-                        </Text>
-                        <Text fontSize="2xs" color="gray.500" flexShrink={0}>
-                          {formatUpdatedAt(item.updatedAt)}
-                        </Text>
-                      </HStack>
-                      <HStack
-                        justify="space-between"
-                        gap={2}
-                        mt={0.5}
-                        align="center"
-                      >
-                        <Text fontSize="xs" color="gray.500" truncate>
-                          {formatMessagePreview(item)}
-                        </Text>
-                        <Badge
-                          size="sm"
-                          variant={unread ? "solid" : "outline"}
-                          colorPalette={unread ? "blue" : "gray"}
-                          flexShrink={0}
-                        >
-                          {unread
-                            ? item.unreadCount > 99
-                              ? "99+"
-                              : String(item.unreadCount)
-                            : threadTypeLabel(item.type)}
-                        </Badge>
-                      </HStack>
-                    </Box>
-                  </HStack>
-                </Link>
-              );
-            })}
+                    Event
+                  </Text>
+                </Box>
+                {renderThreadLink(grouped.event, { titleOverride: "Event chat" })}
+              </VStack>
+            ) : null}
+
+            {grouped.zones.length > 0 ? (
+              <VStack align="stretch" gap={0}>
+                {renderSectionHeader(
+                  "Zones",
+                  grouped.zones.length,
+                  zonesUnread,
+                  zonesOpen,
+                  () => setZonesOpen((v) => !v),
+                )}
+                {zonesOpen
+                  ? grouped.zones.map((item) => renderThreadLink(item))
+                  : null}
+              </VStack>
+            ) : null}
+
+            {grouped.dms.length > 0 ? (
+              <VStack align="stretch" gap={0}>
+                {renderSectionHeader(
+                  "Direct messages",
+                  grouped.dms.length,
+                  dmsUnread,
+                  dmsOpen,
+                  () => setDmsOpen((v) => !v),
+                )}
+                {dmsOpen
+                  ? grouped.dms.map((item) => renderThreadLink(item))
+                  : null}
+              </VStack>
+            ) : null}
           </VStack>
         ) : null}
       </Box>

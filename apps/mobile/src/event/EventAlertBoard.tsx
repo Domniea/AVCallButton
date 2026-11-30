@@ -65,7 +65,10 @@ function roomCardMeta(room: AlertBoardRoom): string | undefined {
 function roomCardSubtitle(room: AlertBoardRoom, hideZone?: boolean): string {
   const who = requesterTypeLabel(room.drivingAlert?.requesterType);
   const preview = room.drivingAlert?.message?.trim();
-  const detail = [who, preview].filter(Boolean).join(" · ");
+  const flags: string[] = [];
+  if (room.drivingAlert?.backupRequestedAt) flags.push("Backup requested");
+  else if (room.drivingAlert?.acknowledgedBy) flags.push("Claimed");
+  const detail = [who, ...flags, preview].filter(Boolean).join(" · ");
   if (hideZone) return detail || "No active request";
   const zone = room.zoneName ?? "No zone";
   if (detail) return `${zone} · ${detail}`;

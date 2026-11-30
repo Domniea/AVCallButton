@@ -1,17 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, RefreshControl } from "react-native";
-import { Text, VStack } from "../../../components/ui/layout";
+import { AppState, Pressable, RefreshControl } from "react-native";
+import { HStack, Text, VStack } from "../../../components/ui/layout";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useDispatch, useSelector } from "react-redux";
+import { Ionicons } from "@expo/vector-icons";
 
 import type { AppDispatch, ChatInboxItem, RootState } from "@av/store";
 import { fetchEventsThunk, fetchRosterThunk } from "@av/store";
 import {
+  defaultSectionOpen,
   formatMessagePreview,
   formatUpdatedAt,
+  groupChatInbox,
+  sectionUnreadCount,
   threadTitle,
-  threadTypeLabel,
 } from "@av/chat";
 
 import { BaseButton } from "../../../components/BaseButton";
@@ -36,6 +39,58 @@ type ChatHomeNav = NativeStackNavigationProp<ChatStackParamList, "chatHome">;
 
 type LoadStatus = "idle" | "loading" | "succeeded" | "failed";
 
+function InboxSectionHeader({
+  title,
+  count,
+  unread,
+  open,
+  onToggle,
+}: {
+  title: string;
+  count: number;
+  unread: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const { muted, primary } = useThemeColors();
+  if (count === 0) return null;
+
+  return (
+    <Pressable
+      onPress={onToggle}
+      hitSlop={{ top: 6, bottom: 6 }}
+      style={({ pressed }) => [{ opacity: pressed ? 0.75 : 1 }]}
+    >
+      <HStack alignItems="center" justifyContent="space-between" py={1} space={2}>
+        <Text
+          fontSize="xs"
+          fontWeight="semibold"
+          color={muted}
+          style={{
+            textTransform: "uppercase",
+            letterSpacing: 0.6,
+            flex: 1,
+          }}
+        >
+          {title}
+          {count > 0 ? ` · ${count}` : ""}
+        </Text>
+        {unread > 0 ? (
+          <BasePill
+            label={unread > 99 ? "99+" : String(unread)}
+            variant="primary"
+          />
+        ) : null}
+        <Ionicons
+          name={open ? "chevron-down" : "chevron-forward"}
+          size={16}
+          color={unread > 0 ? primary : muted}
+        />
+      </HStack>
+    </Pressable>
+  );
+}
+
 /** Chat tab inbox for the currently selected workspace + event. */
 export default function ChatHome() {
   const navigation = useNavigation<ChatHomeNav>();
@@ -54,8 +109,11 @@ export default function ChatHome() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [inboxFocused, setInboxFocused] = useState(false);
+  const [zonesOpen, setZonesOpen] = useState(true);
+  const [dmsOpen, setDmsOpen] = useState(true);
 
   const hasLoadedInboxRef = useRef(false);
+  const sectionDefaultsAppliedRef = useRef(false);
 
   const emailByUserId = useMemo(() => {
     const map = new Map<string, string>();
@@ -70,12 +128,38 @@ export default function ChatHome() {
     return events.find((e) => e.id === session.eventId)?.name ?? null;
   }, [events, session]);
 
+  const grouped = useMemo(() => groupChatInbox(threads), [threads]);
+  const zonesUnread = sectionUnreadCount(grouped.zones);
+  const dmsUnread = sectionUnreadCount(grouped.dms);
+
+  useEffect(() => {
+    sectionDefaultsAppliedRef.current = false;
+  }, [session?.eventId]);
+
+  useEffect(() => {
+    if (sectionDefaultsAppliedRef.current || threads.length === 0) return;
+    sectionDefaultsAppliedRef.current = true;
+    setZonesOpen(defaultSectionOpen(grouped.zones, 3));
+    setDmsOpen(defaultSectionOpen(grouped.dms, 2));
+    // Intentionally only when inbox first populates / event changes — not on every
+    // grouped array identity change (that would loop setState).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- zones/dms identity churns
+  }, [threads.length, session?.eventId]);
+
   const loadInbox = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) setStatus("loading");
     setError(null);
 
     const nextSession = await getLastSession();
-    setSession(nextSession);
+    setSession((prev) => {
+      if (
+        prev?.workspaceId === nextSession?.workspaceId &&
+        prev?.eventId === nextSession?.eventId
+      ) {
+        return prev;
+      }
+      return nextSession;
+    });
 
     if (!nextSession) {
       setThreads([]);
@@ -109,62 +193,55 @@ export default function ChatHome() {
     }
   }, [dispatch]);
 
+  const sessionWorkspaceId = session?.workspaceId;
+  const sessionEventId = session?.eventId;
+
   // Badge Ably sync updates this list in the background.
   useEffect(() => {
     return subscribeChatInbox((workspaceId, eventId, nextThreads) => {
-      if (!session) return;
+      if (!sessionWorkspaceId || !sessionEventId) return;
       if (
-        session.workspaceId !== workspaceId ||
-        session.eventId !== eventId
+        sessionWorkspaceId !== workspaceId ||
+        sessionEventId !== eventId
       ) {
         return;
       }
       setThreads(nextThreads);
       setStatus("succeeded");
       setError(null);
-      hasLoadedInboxRef.current = true;
     });
-  }, [session]);
+  }, [sessionWorkspaceId, sessionEventId]);
 
-  // Keep list fresh across refocus — only full-screen load on first visit.
   useFocusEffect(
     useCallback(() => {
       setInboxFocused(true);
-      if (authStatus !== "authenticated") {
-        return () => setInboxFocused(false);
-      }
       void (async () => {
         const nextSession = await getLastSession();
         const cached =
           nextSession != null
             ? getCachedChatInbox(nextSession.workspaceId, nextSession.eventId)
             : null;
-        if (cached && !hasLoadedInboxRef.current) {
-          setSession(nextSession);
+        if (cached) {
           setThreads(cached);
           setStatus("succeeded");
-          hasLoadedInboxRef.current = true;
         }
-        void loadInbox({
+        await loadInbox({
           silent: hasLoadedInboxRef.current || cached != null,
         });
       })();
       return () => setInboxFocused(false);
-    }, [authStatus, loadInbox]),
+    }, [loadInbox]),
   );
 
-  // Refetch when returning to the app while Chat inbox is focused.
   useEffect(() => {
-    if (!inboxFocused || authStatus !== "authenticated") return;
-
+    if (!inboxFocused) return;
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") void loadInbox({ silent: true });
     });
-
     return () => {
       if (sub && typeof sub.remove === "function") sub.remove();
     };
-  }, [inboxFocused, authStatus, loadInbox]);
+  }, [inboxFocused, loadInbox]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -174,6 +251,42 @@ export default function ChatHome() {
       setRefreshing(false);
     }
   }, [loadInbox]);
+
+  const openThread = useCallback(
+    (item: ChatInboxItem) => {
+      const title = threadTitle(item, emailByUserId);
+      navigation.navigate("chatThread", {
+        threadId: item.id,
+        title,
+      });
+    },
+    [emailByUserId, navigation],
+  );
+
+  const renderThreadRow = (item: ChatInboxItem) => {
+    const title = threadTitle(item, emailByUserId);
+    return (
+      <ListRow
+        key={item.id}
+        compact
+        title={title}
+        subtitle={formatMessagePreview(item)}
+        meta={formatUpdatedAt(item.updatedAt)}
+        accentColor={item.unreadCount > 0 ? primary : undefined}
+        onPress={() => openThread(item)}
+        rightElement={
+          item.unreadCount > 0 ? (
+            <BasePill
+              label={
+                item.unreadCount > 99 ? "99+" : String(item.unreadCount)
+              }
+              variant="primary"
+            />
+          ) : null
+        }
+      />
+    );
+  };
 
   if (authStatus === "idle" || authStatus === "loading") {
     return <LoadingScreen message="Checking session…" />;
@@ -202,6 +315,7 @@ export default function ChatHome() {
         <BaseButton
           title="New message"
           variety="secondary"
+          size="sm"
           btnWidth="auto"
           onPress={() => navigation.navigate("newDm")}
         />
@@ -226,41 +340,82 @@ export default function ChatHome() {
 
       {threads.length > 0 ? (
         <VStack space={3}>
-          {threads.map((item) => {
-            const title = threadTitle(item, emailByUserId);
-            return (
+          {grouped.event ? (
+            <VStack space={1}>
+              <Text
+                fontSize="xs"
+                fontWeight="semibold"
+                color={muted}
+                style={{ textTransform: "uppercase", letterSpacing: 0.6 }}
+              >
+                Event
+              </Text>
               <ListRow
-                key={item.id}
-                title={title}
-                subtitle={formatMessagePreview(item)}
-                meta={formatUpdatedAt(item.updatedAt)}
-                accentColor={item.unreadCount > 0 ? primary : undefined}
-                onPress={() =>
-                  navigation.navigate("chatThread", {
-                    threadId: item.id,
-                    title,
-                  })
+                compact
+                title="Event chat"
+                subtitle={formatMessagePreview(grouped.event)}
+                meta={formatUpdatedAt(grouped.event.updatedAt)}
+                accentColor={
+                  grouped.event.unreadCount > 0 ? primary : undefined
                 }
+                onPress={() => openThread(grouped.event!)}
                 rightElement={
-                  item.unreadCount > 0 ? (
+                  grouped.event.unreadCount > 0 ? (
                     <BasePill
                       label={
-                        item.unreadCount > 99
+                        grouped.event.unreadCount > 99
                           ? "99+"
-                          : String(item.unreadCount)
+                          : String(grouped.event.unreadCount)
                       }
                       variant="primary"
                     />
-                  ) : (
-                    <BasePill
-                      label={threadTypeLabel(item.type)}
-                      variant="outline"
-                    />
-                  )
+                  ) : null
                 }
               />
-            );
-          })}
+            </VStack>
+          ) : null}
+
+          {grouped.zones.length > 0 ? (
+            <VStack space={1}>
+              <InboxSectionHeader
+                title="Zones"
+                count={grouped.zones.length}
+                unread={zonesUnread}
+                open={zonesOpen}
+                onToggle={() => setZonesOpen((v) => !v)}
+              />
+              {zonesOpen ? (
+                <VStack space={1}>{grouped.zones.map(renderThreadRow)}</VStack>
+              ) : (
+                <Text fontSize="xs" color={muted}>
+                  {zonesUnread > 0
+                    ? `${zonesUnread} unread — tap to expand`
+                    : "Tap to show zone chats"}
+                </Text>
+              )}
+            </VStack>
+          ) : null}
+
+          {grouped.dms.length > 0 ? (
+            <VStack space={1}>
+              <InboxSectionHeader
+                title="Direct messages"
+                count={grouped.dms.length}
+                unread={dmsUnread}
+                open={dmsOpen}
+                onToggle={() => setDmsOpen((v) => !v)}
+              />
+              {dmsOpen ? (
+                <VStack space={1}>{grouped.dms.map(renderThreadRow)}</VStack>
+              ) : (
+                <Text fontSize="xs" color={muted}>
+                  {dmsUnread > 0
+                    ? `${dmsUnread} unread — tap to expand`
+                    : "Tap to show direct messages"}
+                </Text>
+              )}
+            </VStack>
+          ) : null}
         </VStack>
       ) : null}
     </ScreenLayout>

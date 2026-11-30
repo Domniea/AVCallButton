@@ -8,9 +8,11 @@ import { fetchAuthSession } from "aws-amplify/auth";
 
 import type { AlertSummary, RootState, StoredFile } from "@av/store";
 import {
+  claimEventAlert,
   fetchRoomActiveAlerts,
   hasPermissionForRank,
   listRoomFiles,
+  requestEventAlertBackup,
   resolveEventAlert,
 } from "@av/store";
 
@@ -28,6 +30,7 @@ import { apiErrorMessage, removingMembershipIdFor } from "../../event/eventHelpe
 import { useEventCoverage } from "../../event/useEventCoverage";
 import { useEventScreenData } from "../../event/useEventScreenData";
 import {
+  claimStatusLabel,
   formatAlertAge,
   priorityLabel,
   requesterTypeLabel,
@@ -36,6 +39,7 @@ import {
   severityLabel,
   severityPillVariant,
   severitySoftBg,
+  shouldShowClaimButton,
 } from "../../event/alertBoardUi";
 import {
   formatFileSize,
@@ -88,8 +92,10 @@ export default function RoomDetailScreen() {
   } | null>(null);
   const [alertsLoading, setAlertsLoading] = useState(true);
   const [alertsError, setAlertsError] = useState<string | null>(null);
-  const [resolvingAlertId, setResolvingAlertId] = useState<string | null>(null);
+  const [busyAlertId, setBusyAlertId] = useState<string | null>(null);
   const [alertsFocused, setAlertsFocused] = useState(false);
+  const [coverageMemberCount, setCoverageMemberCount] = useState(0);
+  const myUserId = useSelector((state: RootState) => state.auth.user?.id);
 
   const {
     authStatus,
@@ -172,6 +178,7 @@ export default function RoomDetailScreen() {
       }
       const data = await fetchRoomActiveAlerts(token, eventId, roomId);
       setActiveAlerts(data.alerts);
+      setCoverageMemberCount(data.room.coverageMemberCount ?? 0);
       setAlertsRoom({
         id: data.room.id,
         name: data.room.name,
@@ -185,6 +192,58 @@ export default function RoomDetailScreen() {
       setAlertsLoading(false);
     }
   }, [eventId, roomId]);
+
+  const handleClaimAlert = useCallback(
+    async (alertId: string) => {
+      setAlertsError(null);
+      setBusyAlertId(alertId);
+      try {
+        const session = await fetchAuthSession();
+        const token = session.tokens?.idToken?.toString();
+        if (!token) {
+          setAlertsError("Not signed in.");
+          return;
+        }
+        const result = await claimEventAlert(token, eventId, alertId);
+        setActiveAlerts((rows) =>
+          rows.map((row) => (row.id === alertId ? { ...row, ...result.alert } : row)),
+        );
+        void refreshAlertBadgeCount(eventId);
+      } catch (err) {
+        console.error("Failed to claim alert:", err);
+        setAlertsError(apiErrorMessage(err));
+      } finally {
+        setBusyAlertId(null);
+      }
+    },
+    [eventId],
+  );
+
+  const handleBackupAlert = useCallback(
+    async (alertId: string) => {
+      setAlertsError(null);
+      setBusyAlertId(alertId);
+      try {
+        const session = await fetchAuthSession();
+        const token = session.tokens?.idToken?.toString();
+        if (!token) {
+          setAlertsError("Not signed in.");
+          return;
+        }
+        const result = await requestEventAlertBackup(token, eventId, alertId);
+        setActiveAlerts((rows) =>
+          rows.map((row) => (row.id === alertId ? { ...row, ...result.alert } : row)),
+        );
+        void refreshAlertBadgeCount(eventId);
+      } catch (err) {
+        console.error("Failed to request backup:", err);
+        setAlertsError(apiErrorMessage(err));
+      } finally {
+        setBusyAlertId(null);
+      }
+    },
+    [eventId],
+  );
 
   const handleResolveAlert = useCallback(
     async (alertId: string) => {
@@ -204,7 +263,7 @@ export default function RoomDetailScreen() {
       setAlertsRoom((prev) =>
         prev ? { ...prev, currentPriority: optimisticPriority } : prev,
       );
-      setResolvingAlertId(alertId);
+      setBusyAlertId(alertId);
 
       try {
         const session = await fetchAuthSession();
@@ -228,7 +287,7 @@ export default function RoomDetailScreen() {
         setAlertsRoom(previousRoom);
         setAlertsError(apiErrorMessage(err));
       } finally {
-        setResolvingAlertId(null);
+        setBusyAlertId(null);
       }
     },
     [activeAlerts, alertsRoom, eventId],
@@ -467,6 +526,19 @@ export default function RoomDetailScreen() {
             {activeAlerts.map((alert) => {
               const severity = severityFromPriority(alert.priority);
               const age = formatAlertAge(alert.createdAt);
+              const who = requesterTypeLabel(alert.requesterType);
+              const claimLabel = claimStatusLabel({
+                status: alert.status,
+                acknowledgedBy: alert.acknowledgedBy,
+                myUserId,
+                backupRequestedAt: alert.backupRequestedAt,
+              });
+              const showClaim =
+                alert.status === "OPEN" &&
+                shouldShowClaimButton(
+                  alert.coverageMemberCount ?? coverageMemberCount,
+                );
+              const busy = busyAlertId === alert.id;
               return (
                 <VStack
                   key={alert.id}
@@ -498,23 +570,48 @@ export default function RoomDetailScreen() {
                       </Text>
                     ) : null}
                   </HStack>
-                  {requesterTypeLabel(alert.requesterType) ? (
+                  {who || claimLabel ? (
                     <Text fontSize="xs" color={muted}>
-                      {requesterTypeLabel(alert.requesterType)}
+                      {[who, claimLabel].filter(Boolean).join(" · ")}
                     </Text>
                   ) : null}
                   <Text fontSize="sm" color={text}>
                     {alert.message?.trim() || "No message provided"}
                   </Text>
-                  <BaseButton
-                    title={
-                      resolvingAlertId === alert.id ? "Resolving…" : "Resolve"
-                    }
-                    variety="secondary"
-                    btnWidth="auto"
-                    isDisabled={resolvingAlertId !== null}
-                    onPress={() => void handleResolveAlert(alert.id)}
-                  />
+                  <HStack space={2} flexWrap="wrap" style={{ rowGap: 8 }}>
+                    {showClaim ? (
+                      <BaseButton
+                        title={busy ? "…" : "Claim"}
+                        variety="tertiary"
+                        size="sm"
+                        btnWidth="auto"
+                        isDisabled={busyAlertId !== null}
+                        onPress={() => void handleClaimAlert(alert.id)}
+                      />
+                    ) : null}
+                    <BaseButton
+                      title={
+                        busy
+                          ? "…"
+                          : alert.backupRequestedAt
+                            ? "Backup again"
+                            : "Need backup"
+                      }
+                      variety="tertiary"
+                      size="sm"
+                      btnWidth="auto"
+                      isDisabled={busyAlertId !== null}
+                      onPress={() => void handleBackupAlert(alert.id)}
+                    />
+                    <BaseButton
+                      title={busy ? "…" : "Resolve"}
+                      variety="secondary"
+                      size="sm"
+                      btnWidth="auto"
+                      isDisabled={busyAlertId !== null}
+                      onPress={() => void handleResolveAlert(alert.id)}
+                    />
+                  </HStack>
                 </VStack>
               );
             })}

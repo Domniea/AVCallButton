@@ -6,9 +6,10 @@ import type { RootState } from "@av/store";
 
 import { LoadingScreen } from "../../../components/LoadingScreen";
 import { ScreenLayout } from "../../../components/ScreenLayout";
-import { Text } from "../../../components/ui/layout";
+import { Text, VStack } from "../../../components/ui/layout";
 import { useThemeColors } from "../../../hooks/useThemeColors";
 import { EventAlertList } from "../../event/EventAlertList";
+import { LeadAlertMuteCard } from "../../event/LeadAlertMuteCard";
 import {
   getLastSession,
   type LastSession,
@@ -62,11 +63,17 @@ export default function AlertsHome() {
 
   return (
     <ScreenLayout title="Alerts" maxW="720">
-      <EventAlertList
-        workspaceId={session.workspaceId}
-        eventId={session.eventId}
-        enabled={authStatus === "authenticated"}
-      />
+      <VStack space={3}>
+        <LeadAlertMuteCard
+          eventId={session.eventId}
+          enabled={authStatus === "authenticated"}
+        />
+        <EventAlertList
+          workspaceId={session.workspaceId}
+          eventId={session.eventId}
+          enabled={authStatus === "authenticated"}
+        />
+      </VStack>
     </ScreenLayout>
   );
 }

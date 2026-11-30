@@ -89,6 +89,31 @@ export function requesterTypeLabel(
   return null;
 }
 
+/** Whether Claim should show (shared room∪zone coverage). */
+export function shouldShowClaimButton(
+  coverageMemberCount: number | null | undefined,
+): boolean {
+  return (coverageMemberCount ?? 0) >= 2;
+}
+
+export function claimStatusLabel(opts: {
+  status: string;
+  acknowledgedBy: string | null | undefined;
+  myUserId: string | null | undefined;
+  backupRequestedAt?: string | null;
+}): string | null {
+  const parts: string[] = [];
+  if (opts.backupRequestedAt) parts.push("Backup requested");
+  if (opts.status === "ACKNOWLEDGED") {
+    if (opts.myUserId && opts.acknowledgedBy === opts.myUserId) {
+      parts.push("Claimed by you");
+    } else if (opts.acknowledgedBy) {
+      parts.push("Claimed");
+    }
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
 /** Compact relative age for dash cards. */
 export function formatAlertAge(iso: string | null | undefined): string | null {
   if (!iso) return null;

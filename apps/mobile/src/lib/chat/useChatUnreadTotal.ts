@@ -34,7 +34,12 @@ export function useChatUnreadTotal(enabled: boolean): number {
         return;
       }
       const next = await getLastSession();
-      setSession(next);
+      setSession((prev) =>
+        prev?.workspaceId === next?.workspaceId &&
+        prev?.eventId === next?.eventId
+          ? prev
+          : next,
+      );
       if (!next) {
         publishChatUnreadTotal(0);
         return;

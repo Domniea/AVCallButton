@@ -3,6 +3,10 @@ import type { AlertPriority as AlertPriorityType } from "@prisma/client";
 
 import { publishAlertBoardInvalidated } from "../../lib/alerts/ably";
 import { createRoomAlert } from "../../lib/alerts/createRoomAlert";
+import {
+  filterLeadMutedRecipients,
+  getLeadAlertMutedUserIds,
+} from "../../lib/alerts/leadAlertMute";
 import { isEventAcceptingCalls } from "../../lib/events/eventCallStatus";
 import { prisma } from "../../lib/prisma";
 import { AlertPriority } from "../../lib/prismaClient";
@@ -133,8 +137,15 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
       roomId: room.id,
       zoneId: room.zoneId,
     });
+    const mutedLeadIds = await getLeadAlertMutedUserIds(room.eventId);
+    const notifyRecipients = filterLeadMutedRecipients(
+      recipients,
+      mutedLeadIds,
+    );
 
-    const userIds = [...new Set(recipients.map((recipient) => recipient.userId))];
+    const userIds = [
+      ...new Set(notifyRecipients.map((recipient) => recipient.userId)),
+    ];
     const priorityLabel = priority === AlertPriority.HIGH ? "Urgent help" : "Help when available";
     const whoLabel =
       requesterType === "PRESENTER"
@@ -168,7 +179,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
       body: JSON.stringify({
         alertId: alert.id,
         priority: alert.priority,
-        notifiedCount: recipients.length,
+        notifiedCount: notifyRecipients.length,
         room: {
           currentPriority: projection.currentPriority,
           currentAlertId: projection.currentAlertId,

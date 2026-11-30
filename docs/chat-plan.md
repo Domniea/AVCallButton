@@ -143,6 +143,7 @@ Same threads and APIs as mobile.
   - [x] New DM flow
 - [ ] Phase 6 — Polish
   - [x] Offline push for new messages (notifyUsers + mobile tap routing + web SW url)
+  - [x] Inbox grouping — Event pinned; Zones + DMs collapsible sections (no room chats)
   - [ ] Mute / snooze
   - [ ] Quiet after event end
   - [x] Unread badges (mobile chat tab + web event Chat button)

@@ -65,6 +65,10 @@ export function ApiStack({ stack }: StackContext) {
         "src/functions/me/events/alertBoard.handler",
       "GET /me/events/{eventId}/alerts":
         "src/functions/me/events/alerts/list.handler",
+      "GET /me/events/{eventId}/alert-push-prefs":
+        "src/functions/me/events/alertPushPrefs.handler",
+      "PUT /me/events/{eventId}/alert-push-prefs":
+        "src/functions/me/events/alertPushPrefs.handler",
       "GET /me/events/{eventId}/rooms/{roomId}/alerts":
         "src/functions/me/events/rooms/alerts.handler",
       "POST /me/device-tokens": "src/functions/me/deviceTokens/upsert.handler",
@@ -153,6 +157,10 @@ export function ApiStack({ stack }: StackContext) {
       // Alerts (crew)
       "POST /events/{eventId}/alerts/{alertId}/resolve":
         "src/functions/events/alerts/resolve.handler",
+      "POST /events/{eventId}/alerts/{alertId}/claim":
+        "src/functions/events/alerts/claim.handler",
+      "POST /events/{eventId}/alerts/{alertId}/request-backup":
+        "src/functions/events/alerts/requestBackup.handler",
 
       // Invites
       "POST /workspaces/{workspaceId}/invites":

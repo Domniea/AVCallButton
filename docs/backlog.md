@@ -2,7 +2,7 @@
 
 Living backlog for work after the room-alert MVP. Prefer updating this over burying decisions in chat.
 
-Companion: [`vision.md`](./vision.md) · Active MVP log: [`room-alert-dashboard.md`](./room-alert-dashboard.md)
+Companion: [`vision.md`](./vision.md) · [`in-room-ops.md`](./in-room-ops.md) · Active MVP log: [`room-alert-dashboard.md`](./room-alert-dashboard.md)
 
 ## How coverage works today (context)
 
@@ -14,36 +14,40 @@ Companion: [`vision.md`](./vision.md) · Active MVP log: [`room-alert-dashboard.
 
 ## Recommended direction: Claim + Pass (works for both staffing models)
 
-Ship **one** coordination model that covers solo room techs *and* shared/floating zone coverage — don’t fork the product into two modes.
+Ship **one** coordination model — don’t fork “room mode” vs “float mode.” Soften UI by coverage context.  
+Deeper in-room / schedule notes: [`in-room-ops.md`](./in-room-ops.md).
 
 | Action | Meaning | Room color |
 | --- | --- | --- |
-| **Claim** (“I’m on it”) | This person owns the alert right now | Stays red/yellow (guest still needs help) |
-| **Pass** (“Need backup”) | Release claim; put it back in the pool; re-notify covered techs | Stays red/yellow |
+| **Claim** (“I’m on it”) | Ownership when others might also respond | Stays red/yellow |
+| **Need backup** | Stuck / overrun — page help (peers + **leads**) | Stays red/yellow; “Backup requested” |
 | **Resolve** | Work is done | Clears when last active alert is gone |
 
-### Why this fits both cases
+**Claim** is mainly for `|coverage| >= 2`. **Need backup** is for everyone — especially **solo zone** (3–5 rooms, just you): re-notifying coverage only buzzes yourself; backup must escalate to **leads** (and any coverage peers). Lead mute does **not** block explicit backup requests. Details: [`in-room-ops.md`](./in-room-ops.md).
+
+### Floater vs in-room / solo zone
 
 | Staffing | How it feels |
 | --- | --- |
-| **1 tech per room** | Claim is optional (or auto-claim on open later). They mostly Resolve. Pass is rare. UI stays simple — buttons exist but aren’t the main ritual. |
-| **Zone / shared / floater** | Claim stops double-response. Pass is the “I’m stuck on another call — someone else take this” path. |
+| **Solo** (one room *or* alone on a multi-room zone) | Resolve-first; Claim hidden/auto; **Need backup** → leads (+ peers if any) |
+| **Shared** (`|coverage| >= 2`) | **Claim** anti-collision; **Need backup** pages other coverage + leads |
 
-**Do not** require claim before resolve. **Do not** invent a separate “I’m occupied” status — Pass *is* that signal (release + ask for help).
+**Do not** require claim before resolve. **Do not** make “Need backup” = re-notify an empty pool when solo.
 
 ### UI sketch (Alerts list + room detail)
 
-- Unclaimed active → **Claim** · **Resolve** · Open room  
-- Claimed by me → **Pass** · **Resolve** · Open room  
-- Claimed by someone else → show “Claimed by {name}” · **Resolve** (lead/override) · optional **Pass** for lead later  
+- Shared + unclaimed → **Claim** · **Need backup** · **Resolve**  
+- Solo → **Need backup** · **Resolve** (Claim hidden/auto)  
+- Claimed by me → **Need backup** · **Resolve**  
+- Claimed by someone else → “Claimed by {name}” · **Resolve** / lead help  
 
-Maps to existing `ACKNOWLEDGED` + `acknowledgedBy` / `acknowledgedAt`. Pass → back to `OPEN`, clear ack fields, then notify again (coverage only — respect lead mute below).
+Maps to `ACKNOWLEDGED` for claim. Backup may stay acknowledged by requester while flagging backup-requested (exact field TBD at implement).
 
 ### Explicit non-goals for this slice
 
-- Full dispatch / assign-to-other-user picker  
+- Full dispatch / assign-to-other-user / geo “nearby” picker  
 - SLA timers / auto-escalate  
-- Hiding Claim when coverage count === 1 (can soft-optimize later; ship one UI first)
+- Separate app modes — infer Claim visibility from coverage overlap
 
 ---
 
@@ -73,25 +77,30 @@ Priority: **P0** = next up · **P1** = soon · **P2** = later · **P3** = park
 
 **Acceptance**
 
-- [ ] Lead with mute on, not on coverage → no alert push; board/list still update  
-- [ ] Lead with mute on, also on zone/room coverage → still gets alert push  
-- [ ] Zone/room-only crew → unchanged; no mute control required for them  
-- [ ] Lead with mute off → same as today  
+- [x] Timed mute: 1h / 4h / rest of day / clear — per event (`leadAlertMuteUntil`)  
+- [x] Lead with mute on, not on coverage → no guest-alert push; board/list still update  
+- [x] Lead with mute on, also on zone/room coverage → still gets alert push  
+- [x] Need backup still pages muted leads  
+- [x] Zone/room-only crew → unchanged; mute card only for lead+  
+- [x] Mobile Alerts tab mute card  
 
-### P0 — Claim (“I’m on it”) + Pass (“Need backup”)
+**Shape:** `GET|PUT /me/events/{eventId}/alert-push-prefs`
 
-**Problem:** Shared coverage / floaters can double-respond; a busy floater has no way to put a call back in the pool.
+### P0 — Claim (“I’m on it”) + Need backup
 
-**Intent:** Lightweight ownership without a dispatch board.
+**Problem:** Shared coverage can double-respond; **solo zone** ops stuck on one room can’t “pass” to an empty pool — they need to pull a lead / peer.
+
+**Intent:** Claim = ownership when shared. Need backup = smart fanout (other coverage + **leads**, bypass lead mute).
 
 **Acceptance**
 
-- [ ] API: acknowledge (OPEN → ACKNOWLEDGED, set actor/timestamps) + pass/release (→ OPEN, clear ack, re-notify coverage)  
-- [ ] AuthZ: event roster (same family as resolve); decide if only claimer or also lead can Pass v1  
-- [ ] Mobile Alerts list + room detail show claim state and actions  
-- [ ] Board/list copy: “Claimed by …” without changing severity color rules  
-- [ ] Pass re-notify respects lead mute rules above  
-- [ ] Resolve still allowed while claimed; last resolve still greens the room  
+- [x] API: acknowledge (OPEN → ACKNOWLEDGED) — `POST …/claim`  
+- [x] API: need-backup → peers + leads; board/list “Backup requested”; auto-claim if still OPEN — `POST …/request-backup`  
+- [x] Claim button when `|room∪zone coverage| >= 2`  
+- [x] Need backup visible for solo and shared  
+- [x] Mobile Alerts list + room detail actions + claim/backup copy  
+- [x] Resolve still allowed while claimed  
+- [ ] Lead mute interaction (mute not built yet; backup always pages leads)  
 
 ### P1 — Push deep link → room / alert
 
@@ -101,9 +110,17 @@ Notification tap opens the relevant room (or alert) instead of a generic tab.
 
 If coverage exists for a room (room or zone assignee), consider **defaulting** lead push off for that event until the lead opts in — only if mute UX proves leads always turn it off manually. Don’t ship until mute exists and we’ve watched real shows.
 
-### P2 — Auto-claim on open (solo-friendly polish)
+### P2 — Auto-claim / hide Claim for solo room coverage
 
-Opening an alert detail auto-claims if unclaimed — reduces taps for 1:1 room techs without removing Claim/Pass for shared coverage.
+With Claim/Pass: if effective coverage for the room is a single tech (typical in-room op), auto-claim on open or hide Claim — Resolve + Pass only. See [`in-room-ops.md`](./in-room-ops.md).
+
+### P2 — Designated schedule file + schedule URL
+
+Mark a room doc (or event master) as the schedule; optional external link. Surface on room / “my room” — **no structured session grid**. PM reuses files they already have.
+
+### P2 — Manual room activity status
+
+Op-tapped: Setting up · Ready · In session · On break · On hold · Finished. No agenda upload. Later can hint floaters when a room goes on break. Details: [`in-room-ops.md`](./in-room-ops.md).
 
 ### P2 — Post-event summary metrics
 
@@ -115,9 +132,11 @@ After role chooser: attendee path gets categories (AV / lights / furniture / tem
 
 ### P3 — Parked (vision, not next)
 
-- Request categories / types  
-- Presenter vs attendee QR  
-- Department routing  
+- Structured per-room session schedules (high PM cost; don’t require)  
+- AI schedule extraction from conference packet  
+- EMS / automatic schedule sync  
+- Optional readiness checklists (configurable, not default tax)  
+- Department routing / House SMS pools  
 - Crew tab (coverage manage) — drawer may be enough  
 - Web crew-dash parity  
 
@@ -127,21 +146,27 @@ After role chooser: attendee path gets categories (AV / lights / furniture / tem
 
 | Date | Decision |
 | --- | --- |
-| 2026-11 | One Claim + Pass model for solo *and* shared coverage; no separate “occupied” status |
+| 2026-11 | Claim = shared anti-collision; Need backup = escalate (peers + leads); solo zone must not “pass” to self |
+| 2026-11 | Explicit Need backup bypasses lead alert-push mute |
 | 2026-11 | Claim optional before resolve; ack ≠ clear (room color unchanged) |
 | 2026-11 | Lead alert-push mute is opt-in; never mute room/zone coverage recipients |
 | 2026-11 | Lead mute filters `source === "lead"` only; coverage wins on dedupe |
 | 2026-11 | In-app board/badge stay live for muted leads |
 | 2026-11 | One room QR; first screen chooses PRESENTER vs ATTENDEE (no second sticker) |
+| 2026-11 | In-room ops: no required structured schedules; file/URL + manual activity first ([`in-room-ops.md`](./in-room-ops.md)) |
+| 2026-11 | Claim UI softens when solo; Need backup always available |
 
 ## Status
 
 - [x] Public QR role chooser (Speaker/staff vs Attendee) → stores `requesterType`  
-- [ ] P0 Lead alert push mute  
-- [ ] P0 Claim + Pass  
+- [x] P0 Lead alert push mute (timed snooze on Alerts tab)  
+- [x] P0 Claim + Need backup (API + mobile Alerts/room detail; Claim when coverage≥2)  
+- [x] Chat inbox cleanup — Event / Zones▾ / DMs▾ (mobile + web)  
 - [ ] P1 Push deep link  
 - [ ] P1 Smarter lead defaults (after mute learns from real use)  
-- [ ] P2 Auto-claim on open  
+- [ ] P2 Auto-claim / hide Claim for solo coverage (Need backup still shown)  
+- [ ] P2 Schedule file + URL  
+- [ ] P2 Manual room activity status  
 - [ ] P2 Post-event metrics  
 - [ ] P2 Attendee category routing  
 

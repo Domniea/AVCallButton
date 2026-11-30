@@ -8,6 +8,7 @@ Living notes for product direction and feature build-out. Prefer updating these 
 | [`vision.md`](./vision.md) | Where the product is headed (near-term + later) |
 | [`room-alert-dashboard.md`](./room-alert-dashboard.md) | Room alerts + crew dash MVP + progress (MVP complete) |
 | [`backlog.md`](./backlog.md) | **Next up:** claim/pass, lead push mute, follow-ons |
+| [`in-room-ops.md`](./in-room-ops.md) | In-room vs floater UX; progressive schedule / room activity (no PM tax) |
 | [`chat-plan.md`](./chat-plan.md) | Chat feature plan + progress |
 
 ## How to use in a new agent chat

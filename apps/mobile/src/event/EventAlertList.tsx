@@ -3,9 +3,18 @@ import { AppState, Pressable } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { fetchAuthSession } from "aws-amplify/auth";
+import { useSelector } from "react-redux";
 
-import type { EventAlertListItem, EventAlertListResponse } from "@av/store";
-import { resolveEventAlert } from "@av/store";
+import type {
+  EventAlertListItem,
+  EventAlertListResponse,
+  RootState,
+} from "@av/store";
+import {
+  claimEventAlert,
+  requestEventAlertBackup,
+  resolveEventAlert,
+} from "@av/store";
 
 import { BaseButton } from "../../components/BaseButton";
 import { BaseCard } from "../../components/BaseCard";
@@ -22,6 +31,7 @@ import {
   subscribeAlertList,
 } from "../lib/alerts/alertBadgeCount";
 import {
+  claimStatusLabel,
   formatAlertAge,
   priorityLabel,
   requesterTypeLabel,
@@ -29,6 +39,7 @@ import {
   severityFromPriority,
   severityPillVariant,
   severitySoftBg,
+  shouldShowClaimButton,
 } from "./alertBoardUi";
 
 type ListFilter = "active" | "pending" | "all";
@@ -47,10 +58,20 @@ function isActiveAlert(alert: EventAlertListItem): boolean {
   return alert.status === "OPEN" || alert.status === "ACKNOWLEDGED";
 }
 
-function alertMeta(alert: EventAlertListItem): string {
+function alertMeta(
+  alert: EventAlertListItem,
+  myUserId: string | null | undefined,
+): string {
   const parts: string[] = [];
   const who = requesterTypeLabel(alert.requesterType);
   if (who) parts.push(who);
+  const claim = claimStatusLabel({
+    status: alert.status,
+    acknowledgedBy: alert.acknowledgedBy,
+    myUserId,
+    backupRequestedAt: alert.backupRequestedAt,
+  });
+  if (claim) parts.push(claim);
   if (alert.status === "RESOLVED") {
     parts.push("Resolved");
     const resolvedAge = formatAlertAge(alert.resolvedAt);
@@ -90,6 +111,7 @@ export function EventAlertList({
   const navigation = useNavigation<Nav>();
   const { colorMode } = useColorMode();
   const { muted, text, border, primary, surface, bg } = useThemeColors();
+  const myUserId = useSelector((state: RootState) => state.auth.user?.id);
 
   const cached = getCachedEventAlerts(eventId);
   const [alerts, setAlerts] = useState<EventAlertListItem[]>(
@@ -112,7 +134,7 @@ export function EventAlertList({
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<ListFilter>("active");
   const [isFocused, setIsFocused] = useState(false);
-  const [resolvingAlertId, setResolvingAlertId] = useState<string | null>(null);
+  const [busyAlertId, setBusyAlertId] = useState<string | null>(null);
 
   const loadAlerts = useCallback(
     async (opts?: { quiet?: boolean }) => {
@@ -181,6 +203,72 @@ export function EventAlertList({
     return alerts;
   }, [alerts, filter]);
 
+  const patchAlert = useCallback((next: EventAlertListItem) => {
+    setAlerts((rows) =>
+      sortClientAlerts(rows.map((row) => (row.id === next.id ? next : row))),
+    );
+  }, []);
+
+  const handleClaim = useCallback(
+    async (alertId: string) => {
+      const target = alerts.find((row) => row.id === alertId);
+      if (!target || !isActiveAlert(target)) return;
+      setBusyAlertId(alertId);
+      setError(null);
+      try {
+        const session = await fetchAuthSession();
+        const token = session.tokens?.idToken?.toString();
+        if (!token) throw new Error("Not signed in");
+        const result = await claimEventAlert(token, eventId, alertId);
+        patchAlert({
+          ...target,
+          ...result.alert,
+          roomName: target.roomName,
+          zoneId: target.zoneId,
+          zoneName: target.zoneName,
+          coverageMemberCount: target.coverageMemberCount,
+        });
+        void loadAlerts({ quiet: true });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not claim alert");
+      } finally {
+        setBusyAlertId(null);
+      }
+    },
+    [alerts, eventId, loadAlerts, patchAlert],
+  );
+
+  const handleBackup = useCallback(
+    async (alertId: string) => {
+      const target = alerts.find((row) => row.id === alertId);
+      if (!target || !isActiveAlert(target)) return;
+      setBusyAlertId(alertId);
+      setError(null);
+      try {
+        const session = await fetchAuthSession();
+        const token = session.tokens?.idToken?.toString();
+        if (!token) throw new Error("Not signed in");
+        const result = await requestEventAlertBackup(token, eventId, alertId);
+        patchAlert({
+          ...target,
+          ...result.alert,
+          roomName: target.roomName,
+          zoneId: target.zoneId,
+          zoneName: target.zoneName,
+          coverageMemberCount: target.coverageMemberCount,
+        });
+        void loadAlerts({ quiet: true });
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Could not request backup",
+        );
+      } finally {
+        setBusyAlertId(null);
+      }
+    },
+    [alerts, eventId, loadAlerts, patchAlert],
+  );
+
   const handleResolve = useCallback(
     async (alertId: string) => {
       const previous = alerts;
@@ -188,7 +276,7 @@ export function EventAlertList({
       const target = alerts.find((row) => row.id === alertId);
       if (!target || !isActiveAlert(target)) return;
 
-      setResolvingAlertId(alertId);
+      setBusyAlertId(alertId);
       setError(null);
 
       const remainingActive = alerts.filter(
@@ -234,7 +322,7 @@ export function EventAlertList({
           err instanceof Error ? err.message : "Could not resolve alert",
         );
       } finally {
-        setResolvingAlertId(null);
+        setBusyAlertId(null);
       }
     },
     [alerts, counts, eventId, loadAlerts],
@@ -318,7 +406,12 @@ export function EventAlertList({
           const severity = severityFromPriority(alert.priority);
           const active = isActiveAlert(alert);
           const zone = alert.zoneName ?? "No zone";
-          const meta = alertMeta(alert);
+          const meta = alertMeta(alert, myUserId);
+          const showClaim =
+            active &&
+            alert.status === "OPEN" &&
+            shouldShowClaimButton(alert.coverageMemberCount);
+          const busy = busyAlertId === alert.id;
           return (
             <VStack
               key={alert.id}
@@ -365,34 +458,49 @@ export function EventAlertList({
               >
                 {alert.message?.trim() || "No message provided"}
               </Text>
-              <HStack
-                justifyContent="space-between"
-                alignItems="center"
-                space={2}
-              >
-                <Text fontSize="xs" color={muted} numberOfLines={1} flex={1}>
-                  {zone}
-                  {meta ? ` · ${meta}` : ""}
-                </Text>
+              <Text fontSize="xs" color={muted} numberOfLines={2}>
+                {zone}
+                {meta ? ` · ${meta}` : ""}
+              </Text>
+              {active ? (
                 <HStack
                   space={1.5}
                   alignItems="center"
-                  style={{ flexShrink: 0 }}
+                  flexWrap="wrap"
+                  style={{ rowGap: 6 }}
                 >
-                  {active ? (
+                  {showClaim ? (
                     <BaseButton
-                      title={
-                        resolvingAlertId === alert.id
-                          ? "Resolving…"
-                          : "Resolve"
-                      }
-                      variety="secondary"
+                      title={busy ? "…" : "Claim"}
+                      variety="tertiary"
                       size="sm"
                       btnWidth="auto"
-                      isDisabled={resolvingAlertId !== null}
-                      onPress={() => void handleResolve(alert.id)}
+                      isDisabled={busyAlertId !== null}
+                      onPress={() => void handleClaim(alert.id)}
                     />
                   ) : null}
+                  <BaseButton
+                    title={
+                      busy
+                        ? "…"
+                        : alert.backupRequestedAt
+                          ? "Backup again"
+                          : "Need backup"
+                    }
+                    variety="tertiary"
+                    size="sm"
+                    btnWidth="auto"
+                    isDisabled={busyAlertId !== null}
+                    onPress={() => void handleBackup(alert.id)}
+                  />
+                  <BaseButton
+                    title={busy ? "…" : "Resolve"}
+                    variety="secondary"
+                    size="sm"
+                    btnWidth="auto"
+                    isDisabled={busyAlertId !== null}
+                    onPress={() => void handleResolve(alert.id)}
+                  />
                   <InlineAction
                     title="Open"
                     variant="outline"
@@ -406,7 +514,20 @@ export function EventAlertList({
                     }
                   />
                 </HStack>
-              </HStack>
+              ) : (
+                <InlineAction
+                  title="Open"
+                  variant="outline"
+                  icon="chevron-forward"
+                  onPress={() =>
+                    navigation.navigate("roomDetail", {
+                      workspaceId,
+                      eventId,
+                      roomId: alert.roomId,
+                    })
+                  }
+                />
+              )}
             </VStack>
           );
         })}

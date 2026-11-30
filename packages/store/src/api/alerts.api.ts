@@ -27,8 +27,12 @@ export type AlertSummary = {
   acknowledgedBy: string | null;
   resolvedAt: string | null;
   resolvedBy: string | null;
+  backupRequestedAt?: string | null;
+  backupRequestedBy?: string | null;
   /** Presenter/staff vs attendee (null = unlabeled / legacy). */
   requesterType?: string | null;
+  /** Room ∪ zone coverage headcount (for Claim button visibility). */
+  coverageMemberCount?: number;
 };
 
 export type RoomAlertProjection = {
@@ -52,6 +56,8 @@ export type AlertBoardDrivingAlert = {
   status: AlertStatus;
   createdAt: string;
   requesterType?: string | null;
+  acknowledgedBy?: string | null;
+  backupRequestedAt?: string | null;
 };
 
 export type AlertBoardRoom = {
@@ -87,8 +93,21 @@ export type RoomAlertsResponse = {
     currentAlertId: string | null;
     activeAlertCount: number;
     statusUpdatedAt: string | null;
+    coverageMemberCount?: number;
   };
   alerts: AlertSummary[];
+};
+
+export type ClaimAlertResult = {
+  alreadyClaimed: boolean;
+  alert: AlertSummary;
+  room: RoomAlertProjection & { id: string };
+};
+
+export type RequestBackupResult = {
+  alert: AlertSummary;
+  notifiedCount: number;
+  room: RoomAlertProjection & { id: string };
 };
 
 /** Event-wide alert row (Alerts tab list). */
@@ -119,6 +138,34 @@ export async function resolveEventAlert(
   const api = getApiClient();
   const res = await api.post<ResolveAlertResult>(
     `/events/${encodeURIComponent(eventId)}/alerts/${encodeURIComponent(alertId)}/resolve`,
+    {},
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return res.data;
+}
+
+export async function claimEventAlert(
+  token: string,
+  eventId: string,
+  alertId: string,
+): Promise<ClaimAlertResult> {
+  const api = getApiClient();
+  const res = await api.post<ClaimAlertResult>(
+    `/events/${encodeURIComponent(eventId)}/alerts/${encodeURIComponent(alertId)}/claim`,
+    {},
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return res.data;
+}
+
+export async function requestEventAlertBackup(
+  token: string,
+  eventId: string,
+  alertId: string,
+): Promise<RequestBackupResult> {
+  const api = getApiClient();
+  const res = await api.post<RequestBackupResult>(
+    `/events/${encodeURIComponent(eventId)}/alerts/${encodeURIComponent(alertId)}/request-backup`,
     {},
     { headers: { Authorization: `Bearer ${token}` } },
   );
@@ -157,6 +204,37 @@ export async function fetchEventAlerts(
   const api = getApiClient();
   const res = await api.get<EventAlertListResponse>(
     `/me/events/${encodeURIComponent(eventId)}/alerts`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return res.data;
+}
+
+export type LeadAlertPushPrefs = {
+  canMuteLeadAlerts: boolean;
+  muteUntil: string | null;
+};
+
+export async function fetchLeadAlertPushPrefs(
+  token: string,
+  eventId: string,
+): Promise<LeadAlertPushPrefs> {
+  const api = getApiClient();
+  const res = await api.get<LeadAlertPushPrefs>(
+    `/me/events/${encodeURIComponent(eventId)}/alert-push-prefs`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return res.data;
+}
+
+export async function updateLeadAlertPushPrefs(
+  token: string,
+  eventId: string,
+  muteUntil: string | null,
+): Promise<LeadAlertPushPrefs> {
+  const api = getApiClient();
+  const res = await api.put<LeadAlertPushPrefs>(
+    `/me/events/${encodeURIComponent(eventId)}/alert-push-prefs`,
+    { muteUntil },
     { headers: { Authorization: `Bearer ${token}` } },
   );
   return res.data;

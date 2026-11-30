@@ -15,7 +15,12 @@ This README is the “I stepped away for a few months” guide. For deeper syste
 | `services/backend` | API (SST + Lambda), database (Prisma), email/push |
 | `packages/*` | Shared code (auth, Redux store, forms, UI) |
 
-**Rule of thumb:** run everyday commands from the **repo root**. The real scripts live in each app; root just `cd`s into the right folder and runs them.
+**Rule of thumb:** real scripts live in each package (`apps/mobile`, `services/backend`, …). Root `yarn …` aliases are optional shortcuts.
+
+Exceptions that *do* belong at root:
+
+- `yarn setup` / `yarn setup:nuke` — first-clone / returning install
+- `yarn backend:dev` / `yarn backend:deploy*` — wrap SST with the long-lived `avcallbutton` AWS profile (avoids broken session tokens)
 
 ---
 
@@ -78,9 +83,11 @@ Open **separate terminals**. Most flows need the API plus one client.
 
 ```sh
 yarn backend:dev
+# same as: cd services/backend && yarn dev
+# (root wrapper sets AWS_PROFILE=avcallbutton first)
 ```
 
-This runs `sst dev --stage local` inside `services/backend`. Leave it running. SST prints an **API Gateway URL** — that is your local API.
+Leave it running. SST prints an **API Gateway URL** — that is your local API.
 
 Point the clients at it:
 
@@ -105,21 +112,23 @@ yarn web:start      # serve that build
 yarn web:dev:env    # next dev with apps/web/.env explicitly loaded
 ```
 
-### 3. iOS app
+### 3. Mobile apps (iOS / Android)
 
-Two different commands — easy to mix up:
+From root *or* `cd apps/mobile` — same script names.
 
 | Command | When to use |
 | --- | --- |
-| `yarn ios` | **Build / install** native app on the Simulator (first time, or after native/dependency changes) |
-| `yarn ios:start` | **Day to day** — boot Simulator + Metro when the app is already installed |
+| `yarn start` | One Metro on `:8081` (press `i` / `a` in that terminal, or use the commands below) |
+| `yarn ios` / `yarn android` | Open the installed app against that Metro (Metro must already be running) |
+| `yarn ios:build` / `yarn android:build` | Native rebuild — first install, or after native/dependency/pod changes |
 
 ```sh
-yarn ios          # compile + install + launch
-yarn ios:start    # just run Metro against the installed app
+yarn start            # one terminal, leave it running
+yarn ios              # open Simulator against Metro
+yarn android          # boot emulator if needed + open against Metro
+yarn ios:build        # native rebuild (slow; not day to day)
+yarn android:build
 ```
-
-Android mirrors that: `yarn android` / `yarn android:start`.
 
 **Simulator tip:** soft-keyboard haptic warnings (`hapticpatternlibrary.plist`, `CHHapticPattern`, etc.) are Simulator noise, not your app crashing. Toggle **I/O → Keyboard → Connect Hardware Keyboard** (`Cmd+Shift+K`) to quiet them.
 
@@ -188,15 +197,16 @@ On deployed environments you usually apply with Prisma migrate deploy from `serv
 yarn setup                 # install + prisma generate + optional nuke
 yarn setup:nuke            # same, and offer / run nuke
 
-yarn backend:dev           # local SST API
-yarn backend:deploy        # deploy API to stage "dev"
-yarn backend:deploy:prod   # deploy API to stage "prod"
+yarn backend:dev           # local SST (AWS profile wrapper)
+yarn backend:deploy        # deploy stage "dev"
+yarn backend:deploy:prod   # deploy stage "prod"
 
 yarn web                   # Next.js dev
-yarn ios                   # native iOS build + install
-yarn ios:start             # iOS Metro only
-yarn android
-yarn android:start
+yarn start                 # one Metro for iOS + Android
+yarn ios                   # open iOS (Metro must be running)
+yarn android               # open Android (Metro must be running)
+yarn ios:build             # native iOS rebuild
+yarn android:build         # native Android rebuild
 
 yarn db:nuke               # wipe DB (not Cognito)
 yarn prisma:migrate

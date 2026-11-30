@@ -216,6 +216,10 @@ model EventAssignment {
   assignedBy      String
   createdAt       DateTime @default(now())
 
+  /// When set and in the future, suppress guest-alert pushes received only as lead.
+  /// Coverage (room/zone) and Need backup pushes are never suppressed by this.
+  leadAlertMuteUntil DateTime?
+
   event         Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
   membership    Membership    @relation(fields: [membershipId], references: [id], onDelete: Cascade)
   workspaceRole WorkspaceRole @relation(fields: [workspaceRoleId], references: [uuid], onDelete: Restrict)
@@ -322,6 +326,10 @@ model Alert {
   acknowledgedBy String?
   resolvedAt     DateTime?
   resolvedBy     String?
+
+  /// Crew requested backup (peers + leads notified). Independent of ack/claim.
+  backupRequestedAt DateTime?
+  backupRequestedBy String?
 
   /// Future-ready nullable hooks (unused in MVP).
   requestTypeId      String?

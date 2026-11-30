@@ -4,24 +4,30 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
+  Text,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDispatch, useSelector } from "react-redux";
-import * as ImagePicker from "expo-image-picker";
+import { getIdToken } from "@av/auth-client";
 
 import type { AppDispatch, RootState } from "@av/store";
-import { updateMeThunk } from "@av/store/src/auth";
+import {
+  completeAvatarUploadThunk,
+  updateMeThunk,
+} from "@av/store/src/auth";
 
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseInput } from "../../../components/BaseInput";
 import { UserAvatar } from "../../../components/UserAvatar";
-import { Text, VStack } from "../../../components/ui/layout";
+import { VStack } from "../../../components/ui/layout";
 import { useThemeColors } from "../../../hooks/useThemeColors";
+import {
+  pickProfileAvatar,
+  uploadProfileAvatarBytes,
+} from "../../lib/profileAvatar";
 
 /**
- * First-run profile gate: display name required.
- * Photo picker stores a local preview for now; upload/API comes next.
- * Until a photo is saved server-side, chat/settings use initials.
+ * First-run profile gate: display name required; photo optional.
  */
 export default function ProfileSetup() {
   const dispatch = useDispatch<AppDispatch>();
@@ -31,6 +37,7 @@ export default function ProfileSetup() {
 
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
   const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [photoContentType, setPhotoContentType] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -41,40 +48,66 @@ export default function ProfileSetup() {
 
   const onPickPhoto = useCallback(async () => {
     setError(null);
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      setError("Photo library permission is required to add a profile photo.");
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.85,
-    });
-    if (!result.canceled && result.assets[0]?.uri) {
-      setPhotoUri(result.assets[0].uri);
+    try {
+      const picked = await pickProfileAvatar();
+      if (picked) {
+        setPhotoUri(picked.uri);
+        setPhotoContentType(picked.contentType);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not open photo library.",
+      );
     }
   }, []);
 
+  const saveProfile = useCallback(
+    (includePhoto: boolean) => {
+      const next = displayName.trim().replace(/\s+/g, " ");
+      if (next.length < 1 || next.length > 80) {
+        setError("Enter your name (1–80 characters).");
+        return;
+      }
+      setSaving(true);
+      setError(null);
+      void (async () => {
+        try {
+          await dispatch(updateMeThunk({ displayName: next })).unwrap();
+          if (includePhoto && photoUri && photoContentType) {
+            const token = await getIdToken();
+            if (!token) throw new Error("No access token");
+            const uploaded = await uploadProfileAvatarBytes(token, {
+              uri: photoUri,
+              contentType: photoContentType,
+            });
+            await dispatch(completeAvatarUploadThunk(uploaded)).unwrap();
+          }
+        } catch (err: unknown) {
+          setError(
+            typeof err === "string"
+              ? err
+              : err instanceof Error
+                ? err.message
+                : "Could not save your profile.",
+          );
+        } finally {
+          setSaving(false);
+        }
+      })();
+    },
+    [dispatch, displayName, photoContentType, photoUri],
+  );
+
   const onContinue = useCallback(() => {
-    const next = displayName.trim().replace(/\s+/g, " ");
-    if (next.length < 1 || next.length > 80) {
-      setError("Enter your name (1–80 characters).");
-      return;
-    }
-    setSaving(true);
-    setError(null);
-    void dispatch(updateMeThunk({ displayName: next }))
-      .unwrap()
-      // RootNavigator switches to Main once displayName is on the user.
-      .catch((err: unknown) => {
-        setError(
-          typeof err === "string" ? err : "Could not save your profile.",
-        );
-      })
-      .finally(() => setSaving(false));
-  }, [dispatch, displayName]);
+    saveProfile(Boolean(photoUri && photoContentType));
+  }, [photoContentType, photoUri, saveProfile]);
+
+  /** Name only — photo stays optional (sims / no camera). */
+  const onPickLater = useCallback(() => {
+    setPhotoUri(null);
+    setPhotoContentType(null);
+    saveProfile(false);
+  }, [saveProfile]);
 
   return (
     <KeyboardAvoidingView
@@ -97,8 +130,8 @@ export default function ProfileSetup() {
               Set up your profile
             </Text>
             <Text style={[styles.subtitle, { color: muted }]}>
-              Crew will see your name in chat. Until a photo is uploaded, your
-              initials stand in as your avatar.
+              Crew will see your name and photo in chat. Initials are used until
+              you add a photo.
             </Text>
           </VStack>
 
@@ -108,11 +141,19 @@ export default function ProfileSetup() {
               title={photoUri ? "Change photo" : "Add profile photo"}
               variety="tertiary"
               btnWidth="auto"
+              isDisabled={saving}
               onPress={() => void onPickPhoto()}
             />
+            <BaseButton
+              title="Pick later"
+              variety="tertiary"
+              btnWidth="auto"
+              isDisabled={saving}
+              onPress={onPickLater}
+            />
             <Text style={[styles.hint, { color: muted }]}>
-              Photo sync to the server is next — initials are used in chat for
-              now{photoUri ? " (preview only on this device)" : ""}.
+              Photo is optional. Sims and devices without a camera can skip —
+              add one anytime in Settings.
             </Text>
           </VStack>
 
@@ -141,7 +182,13 @@ export default function ProfileSetup() {
           ) : null}
 
           <BaseButton
-            title={saving ? "Saving…" : "Continue"}
+            title={
+              saving
+                ? "Saving…"
+                : photoUri
+                  ? "Continue with photo"
+                  : "Continue"
+            }
             variety="primary"
             btnWidth="100%"
             isDisabled={saving}

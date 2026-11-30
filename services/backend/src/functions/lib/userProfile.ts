@@ -6,6 +6,11 @@ import {
   senderLabelFromEmail,
   shortSenderLabel,
 } from "./displayName";
+import {
+  AVATAR_URL_EXPIRES_IN_SECONDS,
+  presignGetObject,
+  uploadsBucketName,
+} from "./s3";
 
 type DbClient = Prisma.TransactionClient | typeof prisma;
 
@@ -29,6 +34,58 @@ export async function upsertUserDisplayName(
     create: { userId, displayName: parsed },
     update: { displayName: parsed },
   });
+}
+
+export async function setUserAvatar(
+  db: DbClient,
+  params: { userId: string; avatarKey: string; avatarContentType: string },
+): Promise<UserProfile> {
+  const existing = await getUserProfile(db, params.userId);
+  if (!existing) throw new Error("PROFILE_REQUIRED");
+
+  return db.userProfile.update({
+    where: { userId: params.userId },
+    data: {
+      avatarKey: params.avatarKey,
+      avatarContentType: params.avatarContentType,
+    },
+  });
+}
+
+export async function presignAvatarUrl(
+  profile: Pick<UserProfile, "avatarKey" | "avatarContentType"> | null,
+): Promise<string | null> {
+  if (!profile?.avatarKey || !profile.avatarContentType) return null;
+  return presignGetObject({
+    bucket: uploadsBucketName(),
+    key: profile.avatarKey,
+    contentType: profile.avatarContentType,
+    filename: "avatar",
+    expiresIn: AVATAR_URL_EXPIRES_IN_SECONDS,
+  });
+}
+
+/** Batch-resolve avatar URLs for chat senders. */
+export async function avatarUrlsForUserIds(
+  db: DbClient,
+  userIds: string[],
+): Promise<Map<string, string>> {
+  const unique = [...new Set(userIds.filter(Boolean))];
+  const out = new Map<string, string>();
+  if (unique.length === 0) return out;
+
+  const profiles = await db.userProfile.findMany({
+    where: { userId: { in: unique } },
+    select: { userId: true, avatarKey: true, avatarContentType: true },
+  });
+
+  await Promise.all(
+    profiles.map(async (profile) => {
+      const url = await presignAvatarUrl(profile);
+      if (url) out.set(profile.userId, url);
+    }),
+  );
+  return out;
 }
 
 /** Resolve the short label stamped onto new chat messages. */

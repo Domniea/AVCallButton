@@ -11,7 +11,11 @@ import { normalizeEmail } from "../../../lib/email";
 import { chatMessageToApi } from "../../../lib/mappers/chat";
 import { prisma } from "../../../lib/prisma";
 import { badRequest, forbidden, serverError } from "../../../lib/responses";
-import { resolveSenderDisplayName } from "../../../lib/userProfile";
+import {
+  getUserProfile,
+  presignAvatarUrl,
+  resolveSenderDisplayName,
+} from "../../../lib/userProfile";
 
 export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
   event,
@@ -56,7 +60,10 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
       }),
     );
 
-    const apiMessage = chatMessageToApi(message);
+    const senderProfile = await getUserProfile(prisma, userId);
+    const apiMessage = chatMessageToApi(message, {
+      senderAvatarUrl: await presignAvatarUrl(senderProfile),
+    });
     await publishChatMessageCreated({
       threadId,
       message: apiMessage,

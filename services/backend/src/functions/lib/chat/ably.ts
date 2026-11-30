@@ -95,6 +95,7 @@ export type ChatMessageAblyPayload = {
   threadId: string;
   senderId: string;
   senderDisplayName: string | null;
+  senderAvatarUrl?: string | null;
   body: string;
   createdAt: string;
   editedAt: string | null;

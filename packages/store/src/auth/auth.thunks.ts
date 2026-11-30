@@ -6,8 +6,22 @@ import {
   normalizeAuthState,
 } from "@av/auth-client";
 import { fetchAuthSession } from "aws-amplify/auth";
-import { fetchMe, updateMe } from "./auth.api";
+import {
+  completeAvatarUpload,
+  fetchMe,
+  updateMe,
+  type MeResponse,
+} from "./auth.api";
 import type { AppUser } from "./authSlice";
+
+function toAppUser(me: MeResponse): AppUser {
+  return {
+    id: me.id,
+    email: me.email,
+    displayName: me.displayName,
+    avatarUrl: me.avatarUrl,
+  };
+}
 
 export const loginThunk = createAsyncThunk<
   void,
@@ -23,8 +37,6 @@ export const loginThunk = createAsyncThunk<
   }
 });
 
-
-
 export const fetchMeThunk = createAsyncThunk<
   AppUser,
   void,
@@ -36,9 +48,7 @@ export const fetchMeThunk = createAsyncThunk<
     if (!token) {
       return rejectWithValue("No access token");
     }
-    const me = await fetchMe(token);
-
-    return me;
+    return toAppUser(await fetchMe(token));
   } catch (err) {
     await normalizeAuthState();
     return rejectWithValue("Unauthorized");
@@ -53,10 +63,25 @@ export const updateMeThunk = createAsyncThunk<
   try {
     const token = await getIdToken();
     if (!token) return rejectWithValue("No access token");
-    return await updateMe(token, { displayName });
+    return toAppUser(await updateMe(token, { displayName }));
   } catch (err) {
     console.error("updateMeThunk failed:", err);
     return rejectWithValue("Could not update profile");
+  }
+});
+
+export const completeAvatarUploadThunk = createAsyncThunk<
+  AppUser,
+  { key: string; contentType: string },
+  { rejectValue: string }
+>("auth/completeAvatarUpload", async (payload, { rejectWithValue }) => {
+  try {
+    const token = await getIdToken();
+    if (!token) return rejectWithValue("No access token");
+    return toAppUser(await completeAvatarUpload(token, payload));
+  } catch (err) {
+    console.error("completeAvatarUploadThunk failed:", err);
+    return rejectWithValue("Could not save profile photo");
   }
 });
 
@@ -80,4 +105,3 @@ export const rehydrateAuthThunk = createAsyncThunk<
     return rejectWithValue("No active session");
   }
 });
-

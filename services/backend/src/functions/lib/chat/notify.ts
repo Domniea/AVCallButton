@@ -80,6 +80,7 @@ export async function notifyChatMessageCreated(params: {
         data: {
           type: "chat",
           threadId: thread.id,
+          title,
           workspaceId: thread.workspaceId,
           ...(eventId ? { eventId } : {}),
           url: chatPath,

@@ -5,12 +5,14 @@ import {
   logoutThunk,
   fetchMeThunk,
   updateMeThunk,
+  completeAvatarUploadThunk,
 } from "./auth.thunks";
 
 export type AppUser = {
   id: string;
   email: string;
   displayName: string | null;
+  avatarUrl: string | null;
 };
 
 export type AuthStatus =
@@ -81,6 +83,14 @@ const authSlice = createSlice({
       })
       .addCase(updateMeThunk.rejected, (state, action) => {
         state.error = action.payload ?? "Could not update profile";
+      })
+
+      .addCase(completeAvatarUploadThunk.fulfilled, (state, action) => {
+        state.user = action.payload;
+        state.error = null;
+      })
+      .addCase(completeAvatarUploadThunk.rejected, (state, action) => {
+        state.error = action.payload ?? "Could not save profile photo";
       })
 
       .addCase(logoutThunk.fulfilled, (state) => {

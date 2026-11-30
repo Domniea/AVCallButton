@@ -15,7 +15,16 @@ import {
   fetchWorkspacesThunk,
   sendTestPush,
 } from "@av/store";
-import { logoutThunk, updateMeThunk } from "@av/store/src/auth";
+import { getIdToken } from "@av/auth-client";
+import {
+  completeAvatarUploadThunk,
+  logoutThunk,
+  updateMeThunk,
+} from "@av/store/src/auth";
+import {
+  pickProfileAvatar,
+  uploadProfileAvatarBytes,
+} from "../../lib/profileAvatar";
 
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseCard } from "../../../components/BaseCard";
@@ -61,6 +70,7 @@ export default function Settings() {
   const [displayNameDraft, setDisplayNameDraft] = useState("");
   const [profileStatus, setProfileStatus] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   useEffect(() => {
     void (async () => {
@@ -265,6 +275,32 @@ export default function Settings() {
       .finally(() => setSavingProfile(false));
   }, [dispatch, displayNameDraft]);
 
+  const onChangePhoto = useCallback(() => {
+    setProfileStatus(null);
+    setUploadingPhoto(true);
+    void (async () => {
+      try {
+        const picked = await pickProfileAvatar();
+        if (!picked) return;
+        const token = await getIdToken();
+        if (!token) throw new Error("No access token");
+        const uploaded = await uploadProfileAvatarBytes(token, picked);
+        await dispatch(completeAvatarUploadThunk(uploaded)).unwrap();
+        setProfileStatus("Profile photo updated.");
+      } catch (err: unknown) {
+        setProfileStatus(
+          typeof err === "string"
+            ? err
+            : err instanceof Error
+              ? err.message
+              : "Could not update profile photo.",
+        );
+      } finally {
+        setUploadingPhoto(false);
+      }
+    })();
+  }, [dispatch]);
+
   if (authStatus === "unauthenticated") {
     return null;
   }
@@ -276,7 +312,11 @@ export default function Settings() {
     <ScreenLayout title="Settings" showBack showMenu={false} maxW="640">
       <BaseCard variant="elevated">
         <HStack space={3} alignItems="center">
-          <UserAvatar name={headerName} size={48} />
+          <UserAvatar
+            name={headerName}
+            imageUri={user?.avatarUrl}
+            size={48}
+          />
           <VStack flex={1} space={0.5}>
             <Text fontSize="md" fontWeight="semibold" color={text} numberOfLines={1}>
               {headerName}
@@ -292,9 +332,29 @@ export default function Settings() {
 
       <BaseCard title="Profile" titleAlign="start" variant="outline">
         <VStack space={3} alignItems="stretch">
+          <HStack space={3} alignItems="center">
+            <UserAvatar
+              name={headerName}
+              imageUri={user?.avatarUrl}
+              size={64}
+            />
+            <BaseButton
+              title={
+                uploadingPhoto
+                  ? "Uploading…"
+                  : user?.avatarUrl
+                    ? "Change photo"
+                    : "Add photo"
+              }
+              variety="tertiary"
+              btnWidth="auto"
+              isDisabled={uploadingPhoto}
+              onPress={onChangePhoto}
+            />
+          </HStack>
           <Text fontSize="sm" color={muted}>
             Display name shows in group chat as first name + last initial (e.g.
-            Ada L.). Your avatar is initials until profile photo upload ships.
+            Ada L.). Your photo appears next to messages.
           </Text>
           <BaseInput
             value={displayNameDraft}

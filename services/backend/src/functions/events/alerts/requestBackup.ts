@@ -19,7 +19,8 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
     if (!eventId) return badRequest("Missing event id");
     if (!alertId) return badRequest("Missing alert id");
 
-    await assertRosterEntry(userId, eventId);
+    const roster = await assertRosterEntry(userId, eventId);
+    const workspaceId = roster.event.workspaceId;
 
     const { alert, projection, notifyUserIds, roomName } =
       await requestAlertBackup({
@@ -46,11 +47,14 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
               ? `Crew needs help: ${alert.message.trim()}`
               : "A crew member requested backup on this room",
             data: {
+              type: "alert",
               alertId: alert.id,
               eventId,
               roomId: alert.roomId,
+              workspaceId,
               priority: alert.priority,
               action: "backup_requested",
+              url: `/workspace/${workspaceId}/event/${eventId}/room/${alert.roomId}`,
             },
           },
         });

@@ -44,6 +44,7 @@ export function normalizeAblyChatMessage(message: ChatMessage): ChatMessage {
   return {
     ...message,
     senderDisplayName: message.senderDisplayName ?? null,
+    senderAvatarUrl: message.senderAvatarUrl ?? null,
     editedAt: message.editedAt ?? null,
     deletedAt: message.deletedAt ?? null,
   };

@@ -432,12 +432,15 @@ model ChatMessage {
   @@index([senderId])
 }
 
-/// App-owned profile for a Cognito user (display name, later avatar, etc.).
+/// App-owned profile for a Cognito user (display name, avatar, etc.).
 model UserProfile {
-  userId      String   @id
-  displayName String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  userId            String   @id
+  displayName       String
+  /// S3 object key in the uploads bucket (`avatars/{userId}/…`).
+  avatarKey         String?
+  avatarContentType String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 }
 
 /// Metadata for an S3 object. Bytes live in S3; this row is what the app lists/authz against.

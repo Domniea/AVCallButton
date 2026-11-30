@@ -7,6 +7,7 @@ import { parseDisplayName } from "../lib/displayName";
 import { prisma } from "../lib/prisma";
 import {
   getUserProfile,
+  presignAvatarUrl,
   upsertUserDisplayName,
 } from "../lib/userProfile";
 import { badRequest, serverError, unauthorized } from "../lib/responses";
@@ -17,6 +18,7 @@ async function mePayload(userId: string, email: string) {
     id: userId,
     email,
     displayName: profile?.displayName ?? null,
+    avatarUrl: await presignAvatarUrl(profile),
   };
 }
 

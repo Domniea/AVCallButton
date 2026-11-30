@@ -56,6 +56,8 @@ export function ApiStack({ stack }: StackContext) {
       // Auth
       "GET /me": "src/functions/me/index.handler",
       "PUT /me": "src/functions/me/index.handler",
+      "POST /me/avatar": "src/functions/me/avatar.handler",
+      "POST /me/avatar/complete": "src/functions/me/avatar.handler",
       "DELETE /account": "src/functions/account/delete.handler",
 
       // Me (crew / self-scoped)

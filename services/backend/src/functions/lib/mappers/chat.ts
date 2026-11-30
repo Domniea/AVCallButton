@@ -1,11 +1,15 @@
 import type { ChatMessage, ChatThread, ChatThreadMember } from "@prisma/client";
 
-export function chatMessageToApi(message: ChatMessage) {
+export function chatMessageToApi(
+  message: ChatMessage,
+  extras?: { senderAvatarUrl?: string | null },
+) {
   return {
     id: message.id,
     threadId: message.threadId,
     senderId: message.senderId,
     senderDisplayName: message.senderDisplayName ?? null,
+    senderAvatarUrl: extras?.senderAvatarUrl ?? null,
     body: message.body,
     createdAt: message.createdAt.toISOString(),
     editedAt: message.editedAt?.toISOString() ?? null,

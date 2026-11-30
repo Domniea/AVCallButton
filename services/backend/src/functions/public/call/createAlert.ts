@@ -99,7 +99,9 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         name: true,
         eventId: true,
         zoneId: true,
-        event: { select: { status: true, endTime: true } },
+        event: {
+          select: { status: true, endTime: true, workspaceId: true },
+        },
       },
     });
 
@@ -162,11 +164,13 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
             ? `${whoLabel}: ${message}`
             : `${whoLabel} requested help`,
           data: {
+            type: "alert",
             alertId: alert.id,
             eventId: room.eventId,
             roomId: room.id,
+            workspaceId: room.event.workspaceId,
             priority,
-            requesterType: requesterType ?? null,
+            url: `/workspace/${room.event.workspaceId}/event/${room.eventId}/room/${room.id}`,
           },
         },
       });

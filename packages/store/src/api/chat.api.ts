@@ -8,6 +8,8 @@ export type ChatMessage = {
   senderId: string;
   /** Short label stamped at send — e.g. "Ada L." */
   senderDisplayName: string | null;
+  /** Fresh presigned URL when the sender has a profile photo. */
+  senderAvatarUrl?: string | null;
   body: string;
   createdAt: string;
   editedAt: string | null;

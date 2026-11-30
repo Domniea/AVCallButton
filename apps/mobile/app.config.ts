@@ -30,7 +30,7 @@ export default function ({ config }: ConfigContext): ExpoConfig {
         "expo-image-picker",
         {
           photosPermission:
-            "Allow AV Call Button to access your photos for room documents.",
+            "Allow AV Call Button to access your photos for profile pictures and room documents.",
           cameraPermission:
             "Allow AV Call Button to use the camera for room documents.",
         },
@@ -50,7 +50,7 @@ export default function ({ config }: ConfigContext): ExpoConfig {
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
         NSPhotoLibraryUsageDescription:
-          "Allow AV Call Button to access your photos for room documents.",
+          "Allow AV Call Button to access your photos for profile pictures and room documents.",
         NSCameraUsageDescription:
           "Allow AV Call Button to use the camera for room documents.",
         NSMicrophoneUsageDescription:

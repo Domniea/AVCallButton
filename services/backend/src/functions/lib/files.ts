@@ -1,4 +1,5 @@
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+export const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 const ALLOWED_CONTENT_TYPES = new Set([
   "application/pdf",
@@ -18,13 +19,31 @@ const ALLOWED_CONTENT_TYPES = new Set([
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 ]);
 
+const ALLOWED_AVATAR_CONTENT_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+]);
+
 export function isAllowedContentType(value: string): boolean {
   return ALLOWED_CONTENT_TYPES.has(value);
+}
+
+export function isAllowedAvatarContentType(value: string): boolean {
+  return ALLOWED_AVATAR_CONTENT_TYPES.has(value);
 }
 
 export function parseSizeBytes(value: unknown): number | null {
   if (typeof value !== "number" || !Number.isInteger(value)) return null;
   if (value < 1 || value > MAX_UPLOAD_BYTES) return null;
+  return value;
+}
+
+export function parseAvatarSizeBytes(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isInteger(value)) return null;
+  if (value < 1 || value > MAX_AVATAR_BYTES) return null;
   return value;
 }
 
@@ -46,4 +65,17 @@ export function roomFileKey(params: {
   originalName: string;
 }): string {
   return `workspaces/${params.workspaceId}/events/${params.eventId}/rooms/${params.roomId}/${params.fileId}/${params.originalName}`;
+}
+
+export function avatarKey(params: {
+  userId: string;
+  fileId: string;
+  originalName: string;
+}): string {
+  return `avatars/${params.userId}/${params.fileId}/${params.originalName}`;
+}
+
+/** True when key is a profile avatar owned by this user. */
+export function isOwnedAvatarKey(userId: string, key: string): boolean {
+  return key.startsWith(`avatars/${userId}/`) && !key.includes("..");
 }

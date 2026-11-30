@@ -106,6 +106,13 @@ Priority: **P0** = next up · **P1** = soon · **P2** = later · **P3** = park
 
 Notification tap opens the relevant room (or alert) instead of a generic tab.
 
+**Acceptance**
+
+- [x] Alert / backup pushes include `type=alert` + `workspaceId` / `eventId` / `roomId`  
+- [x] Mobile tap → Alerts stack room detail (cold start + warm)  
+- [x] Chat pushes already deep-linked; keep working + stamp `title` in data  
+- [x] Persist last session from push so tab shell matches the event
+
 ### P1 — Smarter lead defaults (optional follow-on to mute)
 
 If coverage exists for a room (room or zone assignee), consider **defaulting** lead push off for that event until the lead opts in — only if mute UX proves leads always turn it off manually. Don’t ship until mute exists and we’ve watched real shows.
@@ -165,7 +172,7 @@ After role chooser: attendee path gets categories (AV / lights / furniture / tem
 - [x] Profile display name + chat sender labels (first + last initial) + initials avatar  
 - [x] Post-auth profile onboarding gate (name required; photo picker preview)  
 - [ ] P1 Persist profile photo (S3 avatar upload; replace initials when set)  
-- [ ] P1 Push deep link  
+- [x] P1 Push deep link (alert → room detail; chat → thread)  
 - [ ] P1 Smarter lead defaults (after mute learns from real use)  
 - [ ] P2 Auto-claim / hide Claim for solo coverage (Need backup still shown)  
 - [ ] P2 Schedule file + URL  

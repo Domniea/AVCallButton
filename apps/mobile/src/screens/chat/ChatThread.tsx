@@ -404,7 +404,11 @@ export default function ChatThreadScreen() {
                 {!mine ? (
                   <Box w={7} alignItems="center" justifyContent="flex-end">
                     {showAvatar ? (
-                      <UserAvatar name={label} size={28} />
+                      <UserAvatar
+                        name={label}
+                        imageUri={item.senderAvatarUrl}
+                        size={28}
+                      />
                     ) : null}
                   </Box>
                 ) : null}

@@ -47,8 +47,12 @@ export type MainStackParamList = {
   workspaceSelector: undefined;
   eventSelector: { workspaceId: string };
   crewEventSelector: { workspaceId: string };
-  /** Settings (pre-event + via event drawer). */
+  /** Settings hub (pre-event + via event drawer). */
   settings: undefined;
+  settingsProfile: undefined;
+  settingsAppearance: undefined;
+  settingsNotifications: undefined;
+  settingsEvent: undefined;
   /** Developer tools (from Settings). */
   devMenu: undefined;
   /** Optional `token` when opened via deep link while signed in */

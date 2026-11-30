@@ -1,4 +1,5 @@
 import * as FileSystem from "expo-file-system/legacy";
+import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 
 import { requestAvatarUpload } from "@av/store/src/auth/auth.api";
@@ -40,13 +41,21 @@ export type PickedAvatar = {
   contentType: string;
 };
 
+/** Full library image before the circular crop UI. */
+export type AvatarCropSource = {
+  uri: string;
+  width: number;
+  height: number;
+  contentType: string;
+};
+
 export type UploadedAvatar = {
   key: string;
   contentType: string;
 };
 
-/** Open the photo library with a square crop; returns null if canceled. */
-export async function pickProfileAvatar(): Promise<PickedAvatar | null> {
+/** Open the photo library (no system square editor). */
+export async function pickProfileAvatarSource(): Promise<AvatarCropSource | null> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
     throw new Error(
@@ -56,16 +65,73 @@ export async function pickProfileAvatar(): Promise<PickedAvatar | null> {
 
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
-    allowsEditing: true,
-    aspect: [1, 1],
-    quality: 0.85,
+    allowsEditing: false,
+    quality: 1,
   });
 
   if (result.canceled || !result.assets[0]?.uri) return null;
   const asset = result.assets[0];
+  const width = asset.width || 0;
+  const height = asset.height || 0;
+  if (width < 1 || height < 1) {
+    throw new Error("Could not read photo dimensions.");
+  }
+
   return {
     uri: asset.uri,
+    width,
+    height,
     contentType: mimeFromUri(asset.uri, asset.mimeType),
+  };
+}
+
+/** Crop the circle’s bounding square and resize for upload. */
+export async function cropAvatarRegion(
+  source: AvatarCropSource,
+  region: {
+    originX: number;
+    originY: number;
+    size: number;
+    outputSize: number;
+  },
+): Promise<PickedAvatar> {
+  const size = Math.max(1, Math.floor(region.size));
+  const originX = Math.max(
+    0,
+    Math.min(Math.floor(region.originX), source.width - size),
+  );
+  const originY = Math.max(
+    0,
+    Math.min(Math.floor(region.originY), source.height - size),
+  );
+
+  const result = await manipulateAsync(
+    source.uri,
+    [
+      {
+        crop: {
+          originX,
+          originY,
+          width: size,
+          height: size,
+        },
+      },
+      {
+        resize: {
+          width: region.outputSize,
+          height: region.outputSize,
+        },
+      },
+    ],
+    {
+      compress: 0.85,
+      format: SaveFormat.JPEG,
+    },
+  );
+
+  return {
+    uri: result.uri,
+    contentType: "image/jpeg",
   };
 }
 

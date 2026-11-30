@@ -16,14 +16,16 @@ import {
   updateMeThunk,
 } from "@av/store/src/auth";
 
+import { AvatarCropModal } from "../../../components/AvatarCropModal";
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseInput } from "../../../components/BaseInput";
 import { UserAvatar } from "../../../components/UserAvatar";
 import { VStack } from "../../../components/ui/layout";
 import { useThemeColors } from "../../../hooks/useThemeColors";
 import {
-  pickProfileAvatar,
+  pickProfileAvatarSource,
   uploadProfileAvatarBytes,
+  type AvatarCropSource,
 } from "../../lib/profileAvatar";
 
 /**
@@ -38,6 +40,7 @@ export default function ProfileSetup() {
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [photoContentType, setPhotoContentType] = useState<string | null>(null);
+  const [cropSource, setCropSource] = useState<AvatarCropSource | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -49,11 +52,8 @@ export default function ProfileSetup() {
   const onPickPhoto = useCallback(async () => {
     setError(null);
     try {
-      const picked = await pickProfileAvatar();
-      if (picked) {
-        setPhotoUri(picked.uri);
-        setPhotoContentType(picked.contentType);
-      }
+      const source = await pickProfileAvatarSource();
+      if (source) setCropSource(source);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not open photo library.",
@@ -196,6 +196,16 @@ export default function ProfileSetup() {
           />
         </VStack>
       </ScrollView>
+
+      <AvatarCropModal
+        source={cropSource}
+        onCancel={() => setCropSource(null)}
+        onConfirm={(picked) => {
+          setPhotoUri(picked.uri);
+          setPhotoContentType(picked.contentType);
+          setCropSource(null);
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }

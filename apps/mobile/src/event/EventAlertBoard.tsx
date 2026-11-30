@@ -17,6 +17,7 @@ import type { DashStackParamList } from "../navigation/types";
 import {
   formatAlertAge,
   maxSeverity,
+  requesterTypeLabel,
   severityAccent,
   severityFromPriority,
   severityLabel,
@@ -62,10 +63,12 @@ function roomCardMeta(room: AlertBoardRoom): string | undefined {
 }
 
 function roomCardSubtitle(room: AlertBoardRoom, hideZone?: boolean): string {
+  const who = requesterTypeLabel(room.drivingAlert?.requesterType);
   const preview = room.drivingAlert?.message?.trim();
-  if (hideZone) return preview || "No active request";
+  const detail = [who, preview].filter(Boolean).join(" · ");
+  if (hideZone) return detail || "No active request";
   const zone = room.zoneName ?? "No zone";
-  if (preview) return `${zone} · ${preview}`;
+  if (detail) return `${zone} · ${detail}`;
   return zone;
 }
 

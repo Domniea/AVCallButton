@@ -11,6 +11,8 @@ export type AlertStatus =
   | "REOPENED"
   | "REJECTED";
 
+export type AlertRequesterType = "PRESENTER" | "ATTENDEE";
+
 export type AlertSummary = {
   id: string;
   eventId: string;
@@ -25,6 +27,8 @@ export type AlertSummary = {
   acknowledgedBy: string | null;
   resolvedAt: string | null;
   resolvedBy: string | null;
+  /** Presenter/staff vs attendee (null = unlabeled / legacy). */
+  requesterType?: string | null;
 };
 
 export type RoomAlertProjection = {
@@ -47,6 +51,7 @@ export type AlertBoardDrivingAlert = {
   message: string | null;
   status: AlertStatus;
   createdAt: string;
+  requesterType?: string | null;
 };
 
 export type AlertBoardRoom = {

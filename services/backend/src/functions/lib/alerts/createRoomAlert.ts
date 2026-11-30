@@ -17,6 +17,8 @@ export type CreateRoomAlertParams = {
   priority: AlertPriorityType;
   message: string | null;
   kind?: string;
+  /** Who asked — e.g. PRESENTER | ATTENDEE (nullable for older callers). */
+  requesterType?: string | null;
 };
 
 export type CreateRoomAlertResult = {
@@ -31,7 +33,14 @@ export type CreateRoomAlertResult = {
 export async function createRoomAlert(
   params: CreateRoomAlertParams,
 ): Promise<CreateRoomAlertResult> {
-  const { eventId, roomId, priority, message, kind = "HELP" } = params;
+  const {
+    eventId,
+    roomId,
+    priority,
+    message,
+    kind = "HELP",
+    requesterType = null,
+  } = params;
 
   return prisma.$transaction(async (tx) => {
     await lockEventRoom(tx, roomId);
@@ -44,6 +53,7 @@ export async function createRoomAlert(
         message,
         priority,
         status: AlertStatus.OPEN,
+        requesterType,
       },
     });
 

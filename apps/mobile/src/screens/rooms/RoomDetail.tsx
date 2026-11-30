@@ -30,6 +30,7 @@ import { useEventScreenData } from "../../event/useEventScreenData";
 import {
   formatAlertAge,
   priorityLabel,
+  requesterTypeLabel,
   severityAccent,
   severityFromPriority,
   severityLabel,
@@ -497,6 +498,11 @@ export default function RoomDetailScreen() {
                       </Text>
                     ) : null}
                   </HStack>
+                  {requesterTypeLabel(alert.requesterType) ? (
+                    <Text fontSize="xs" color={muted}>
+                      {requesterTypeLabel(alert.requesterType)}
+                    </Text>
+                  ) : null}
                   <Text fontSize="sm" color={text}>
                     {alert.message?.trim() || "No message provided"}
                   </Text>

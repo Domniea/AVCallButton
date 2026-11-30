@@ -15,5 +15,6 @@ export function formatAlert(alert: AlertRow) {
     acknowledgedBy: alert.acknowledgedBy,
     resolvedAt: alert.resolvedAt?.toISOString() ?? null,
     resolvedBy: alert.resolvedBy,
+    requesterType: alert.requesterType ?? null,
   };
 }

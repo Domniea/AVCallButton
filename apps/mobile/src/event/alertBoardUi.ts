@@ -80,6 +80,15 @@ export function priorityLabel(priority: AlertPriority): string {
   return priority === "HIGH" ? "Need help now" : "When available";
 }
 
+/** Public QR path label for crew list/board copy. */
+export function requesterTypeLabel(
+  requesterType: string | null | undefined,
+): string | null {
+  if (requesterType === "PRESENTER") return "Speaker/staff";
+  if (requesterType === "ATTENDEE") return "Attendee";
+  return null;
+}
+
 /** Compact relative age for dash cards. */
 export function formatAlertAge(iso: string | null | undefined): string | null {
   if (!iso) return null;

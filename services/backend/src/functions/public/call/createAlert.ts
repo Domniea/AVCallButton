@@ -20,6 +20,10 @@ const RATE_LIMIT_MAX = 3;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const MESSAGE_MAX_LENGTH = 500;
 
+/** Public QR paths — stored on Alert.requesterType for metrics / crew copy. */
+const REQUESTER_TYPES = ["PRESENTER", "ATTENDEE"] as const;
+type RequesterType = (typeof REQUESTER_TYPES)[number];
+
 function parseMessage(value: unknown): string | null {
   if (value === undefined || value === null || value === "") return null;
   if (typeof value !== "string") return null;
@@ -39,6 +43,17 @@ function parsePriority(value: unknown): AlertPriorityType | null {
   if (normalized === AlertPriority.HIGH) return AlertPriority.HIGH;
   if (normalized === AlertPriority.MEDIUM) return AlertPriority.MEDIUM;
   return null;
+}
+
+/** Optional; omit/null keeps legacy rows unlabeled. */
+function parseRequesterType(value: unknown): RequesterType | null | undefined {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string") return undefined;
+  const normalized = value.trim().toUpperCase();
+  if ((REQUESTER_TYPES as readonly string[]).includes(normalized)) {
+    return normalized as RequesterType;
+  }
+  return undefined;
 }
 
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
@@ -66,6 +81,11 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     const priority = parsePriority(body.priority);
     if (priority === null) {
       return badRequest("Invalid priority");
+    }
+
+    const requesterType = parseRequesterType(body.requesterType);
+    if (requesterType === undefined) {
+      return badRequest("Invalid requesterType");
     }
 
     const room = await prisma.eventRoom.findUnique({
@@ -97,6 +117,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
       roomId: room.id,
       priority,
       message,
+      requesterType,
     });
 
     await publishAlertBoardInvalidated({
@@ -115,17 +136,26 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
 
     const userIds = [...new Set(recipients.map((recipient) => recipient.userId))];
     const priorityLabel = priority === AlertPriority.HIGH ? "Urgent help" : "Help when available";
+    const whoLabel =
+      requesterType === "PRESENTER"
+        ? "Speaker/staff"
+        : requesterType === "ATTENDEE"
+          ? "Attendee"
+          : "Guest";
     try {
       await notifyUsers({
         userIds,
         notification: {
           title: `${priorityLabel} — ${room.name}`,
-          body: message ?? "A guest requested help",
+          body: message
+            ? `${whoLabel}: ${message}`
+            : `${whoLabel} requested help`,
           data: {
             alertId: alert.id,
             eventId: room.eventId,
             roomId: room.id,
             priority,
+            requesterType: requesterType ?? null,
           },
         },
       });

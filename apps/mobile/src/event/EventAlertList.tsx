@@ -24,6 +24,7 @@ import {
 import {
   formatAlertAge,
   priorityLabel,
+  requesterTypeLabel,
   severityAccent,
   severityFromPriority,
   severityPillVariant,
@@ -48,6 +49,8 @@ function isActiveAlert(alert: EventAlertListItem): boolean {
 
 function alertMeta(alert: EventAlertListItem): string {
   const parts: string[] = [];
+  const who = requesterTypeLabel(alert.requesterType);
+  if (who) parts.push(who);
   if (alert.status === "RESOLVED") {
     parts.push("Resolved");
     const resolvedAge = formatAlertAge(alert.resolvedAt);

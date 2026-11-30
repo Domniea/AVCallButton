@@ -3,12 +3,14 @@ import {
   FlatList,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   RefreshControl,
   View,
   StyleSheet,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Box, HStack, Text } from "../../../components/ui/layout";
+import * as Clipboard from "expo-clipboard";
+import { Box, HStack, Text, VStack } from "../../../components/ui/layout";
 import {
   useFocusEffect,
   useRoute,
@@ -21,14 +23,18 @@ import { useChatThreadRealtime, mergeMessagesById } from "@av/chat";
 import type { ChatMessage, RootState } from "@av/store";
 import {
   createThreadMessage,
+  deleteThreadMessage,
   listThreadMessages,
   markThreadRead,
+  updateThreadMessage,
 } from "@av/store";
 
+import { BaseBottomSheet } from "../../../components/BaseBottomSheet";
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseInput } from "../../../components/BaseInput";
 import { LoadingScreen } from "../../../components/LoadingScreen";
 import { ScreenBackButton } from "../../../components/ScreenBackButton";
+import { UserAvatar } from "../../../components/UserAvatar";
 import { useThemeColors } from "../../../hooks/useThemeColors";
 import {
   clearChatThreadUnread,
@@ -50,6 +56,10 @@ function formatTime(iso: string): string {
   });
 }
 
+function senderLabel(message: ChatMessage): string {
+  return message.senderDisplayName?.trim() || "Someone";
+}
+
 /** Messenger for one thread — Ably realtime + poll fallback while focused. */
 export default function ChatThreadScreen() {
   const route = useRoute<ThreadRoute>();
@@ -69,6 +79,8 @@ export default function ChatThreadScreen() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState("");
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const listRef = useRef<FlatList<ChatMessage>>(null);
@@ -97,19 +109,21 @@ export default function ChatThreadScreen() {
     [threadId],
   );
 
-  const appendRealtimeMessage = useCallback(
+  const applyRealtimeMessage = useCallback(
     (message: ChatMessage) => {
-      setMessages((prev) => {
-        if (prev.some((m) => m.id === message.id)) return prev;
-        return mergeMessagesById(prev, [message], "append");
-      });
-      void (async () => {
-        const token = await getIdToken();
-        if (!token) return;
-        await markLatestRead(token, [message]);
-      })();
-      if (stickToBottomRef.current) {
-        scrollToBottom(true);
+      const isNew =
+        !messagesRef.current.some((row) => row.id === message.id) &&
+        !message.deletedAt;
+      setMessages((prev) => mergeMessagesById(prev, [message], "append"));
+      if (isNew) {
+        void (async () => {
+          const token = await getIdToken();
+          if (!token) return;
+          await markLatestRead(token, [message]);
+        })();
+        if (stickToBottomRef.current) {
+          scrollToBottom(true);
+        }
       }
     },
     [markLatestRead, scrollToBottom],
@@ -121,7 +135,7 @@ export default function ChatThreadScreen() {
     enabled:
       threadFocused && authStatus === "authenticated" && eventId != null,
     getIdToken,
-    onRealtimeMessage: appendRealtimeMessage,
+    onRealtimeMessage: applyRealtimeMessage,
   });
 
   const loadInitial = useCallback(async () => {
@@ -217,6 +231,11 @@ export default function ChatThreadScreen() {
     }, [authStatus, threadId, loadInitial, pollNewer]),
   );
 
+  const cancelEdit = useCallback(() => {
+    setEditingMessageId(null);
+    setDraft("");
+  }, []);
+
   const onSend = useCallback(async () => {
     const body = draft.trim();
     if (!body || sending) return;
@@ -228,19 +247,68 @@ export default function ChatThreadScreen() {
         setError("No session token");
         return;
       }
-      const { message } = await createThreadMessage(token, threadId, body);
-      setDraft("");
-      setMessages((prev) => mergeMessagesById(prev, [message], "append"));
-      stickToBottomRef.current = true;
-      await markLatestRead(token, [message]);
-      scrollToBottom(true);
+      if (editingMessageId) {
+        const { message } = await updateThreadMessage(
+          token,
+          threadId,
+          editingMessageId,
+          body,
+        );
+        setMessages((prev) => mergeMessagesById(prev, [message], "append"));
+        setEditingMessageId(null);
+        setDraft("");
+      } else {
+        const { message } = await createThreadMessage(token, threadId, body);
+        setDraft("");
+        setMessages((prev) => mergeMessagesById(prev, [message], "append"));
+        stickToBottomRef.current = true;
+        await markLatestRead(token, [message]);
+        scrollToBottom(true);
+      }
     } catch (err) {
-      console.error("Failed to send message:", err);
-      setError("Could not send message");
+      console.error("Failed to send/update message:", err);
+      setError(
+        editingMessageId ? "Could not update message" : "Could not send message",
+      );
     } finally {
       setSending(false);
     }
-  }, [draft, sending, threadId, markLatestRead, scrollToBottom]);
+  }, [
+    draft,
+    sending,
+    threadId,
+    editingMessageId,
+    markLatestRead,
+    scrollToBottom,
+  ]);
+
+  const onDeleteMessage = useCallback(
+    async (messageId: string) => {
+      setError(null);
+      try {
+        const token = await getIdToken();
+        if (!token) {
+          setError("No session token");
+          return;
+        }
+        const { message } = await deleteThreadMessage(
+          token,
+          threadId,
+          messageId,
+        );
+        setMessages((prev) => mergeMessagesById(prev, [message], "append"));
+        if (editingMessageId === messageId) {
+          cancelEdit();
+        }
+      } catch (err) {
+        console.error("Failed to delete message:", err);
+        setError("Could not delete message");
+      }
+    },
+    [cancelEdit, editingMessageId, threadId],
+  );
+
+  const actionMine = actionMessage?.senderId === myUserId;
 
   if (authStatus === "idle" || authStatus === "loading") {
     return <LoadingScreen message="Checking session…" />;
@@ -313,46 +381,112 @@ export default function ChatThreadScreen() {
               No messages yet. Say hello.
             </Text>
           }
-          renderItem={({ item }) => {
+          renderItem={({ item, index }) => {
             const mine = item.senderId === myUserId;
+            const prev = index > 0 ? messages[index - 1] : null;
+            const next = index < messages.length - 1 ? messages[index + 1] : null;
+            const showSenderName =
+              !mine && (!prev || prev.senderId !== item.senderId);
+            const showAvatar =
+              !mine && (!next || next.senderId !== item.senderId);
+            const label = senderLabel(item);
+            const clusteredWithPrev =
+              Boolean(prev) && prev!.senderId === item.senderId;
+
             return (
               <HStack
                 justifyContent={mine ? "flex-end" : "flex-start"}
-                mb={2}
+                alignItems="flex-end"
+                space={2}
+                mb={clusteredWithPrev ? 0.5 : 2}
+                mt={showSenderName ? 1 : 0}
               >
-                <Box
-                  maxW="80%"
-                  bg={mine ? primary : surface}
-                  borderWidth={mine ? 0 : 1}
-                  borderColor={border}
-                  borderRadius="lg"
-                  px={3}
-                  py={2}
+                {!mine ? (
+                  <Box w={7} alignItems="center" justifyContent="flex-end">
+                    {showAvatar ? (
+                      <UserAvatar name={label} size={28} />
+                    ) : null}
+                  </Box>
+                ) : null}
+                <VStack
+                  maxW="78%"
+                  alignItems={mine ? "flex-end" : "flex-start"}
+                  space={0.5}
                 >
-                  <Text fontSize="md" color={mine ? "white" : text}>
-                    {item.body}
-                  </Text>
-                  <Text
-                    fontSize="2xs"
-                    color={mine ? "white" : muted}
-                    opacity={0.8}
-                    mt={1}
-                    textAlign="right"
+                  {showSenderName ? (
+                    <Text fontSize="xs" color={muted} px={1}>
+                      {label}
+                    </Text>
+                  ) : null}
+                  <Pressable
+                    onLongPress={() => setActionMessage(item)}
+                    delayLongPress={350}
+                    style={({ pressed }) => {
+                      const active =
+                        pressed ||
+                        actionMessage?.id === item.id ||
+                        editingMessageId === item.id;
+                      return { opacity: active ? 0.55 : 1 };
+                    }}
                   >
-                    {formatTime(item.createdAt)}
-                  </Text>
-                </Box>
+                    <Box
+                      bg={mine ? primary : surface}
+                      borderWidth={mine ? 0 : 1}
+                      borderColor={border}
+                      borderRadius="lg"
+                      px={3}
+                      py={2}
+                    >
+                      <Text fontSize="md" color={mine ? "white" : text}>
+                        {item.body}
+                      </Text>
+                      <Text
+                        fontSize="2xs"
+                        color={mine ? "white" : muted}
+                        opacity={0.8}
+                        mt={1}
+                        textAlign="right"
+                      >
+                        {item.editedAt ? "Edited · " : ""}
+                        {formatTime(item.createdAt)}
+                      </Text>
+                    </Box>
+                  </Pressable>
+                </VStack>
               </HStack>
             );
           }}
         />
+
+        {editingMessageId ? (
+          <HStack
+            px={3}
+            pt={2}
+            alignItems="center"
+            justifyContent="space-between"
+            borderTopWidth={1}
+            borderTopColor={border}
+            bg={surface}
+          >
+            <Text fontSize="xs" color={muted}>
+              Editing message
+            </Text>
+            <BaseButton
+              title="Cancel"
+              variety="tertiary"
+              size="sm"
+              btnWidth="auto"
+              onPress={cancelEdit}
+            />
+          </HStack>
+        ) : null}
 
         <HStack
           px={3}
           py={3}
           space={2}
           alignItems="flex-end"
-          borderTopWidth={1}
+          borderTopWidth={editingMessageId ? 0 : 1}
           borderTopColor={border}
           bg={surface}
         >
@@ -360,14 +494,14 @@ export default function ChatThreadScreen() {
             <BaseInput
               value={draft}
               onChangeText={setDraft}
-              placeholder="Message"
+              placeholder={editingMessageId ? "Edit message" : "Message"}
               returnKeyType="send"
               onSubmitEditing={() => void onSend()}
               blurOnSubmit={false}
             />
           </Box>
           <BaseButton
-            title={sending ? "…" : "Send"}
+            title={sending ? "…" : editingMessageId ? "Save" : "Send"}
             variety="primary"
             btnWidth="auto"
             isDisabled={sending || !draft.trim()}
@@ -375,6 +509,45 @@ export default function ChatThreadScreen() {
           />
         </HStack>
       </Box>
+
+      <BaseBottomSheet
+        isOpen={actionMessage != null}
+        onClose={() => setActionMessage(null)}
+        title="Message"
+        items={[
+          {
+            key: "copy",
+            label: "Copy",
+            onPress: () => {
+              if (actionMessage?.body) {
+                void Clipboard.setStringAsync(actionMessage.body);
+              }
+            },
+          },
+          ...(actionMine
+            ? [
+                {
+                  key: "edit",
+                  label: "Edit",
+                  onPress: () => {
+                    if (!actionMessage) return;
+                    setEditingMessageId(actionMessage.id);
+                    setDraft(actionMessage.body);
+                  },
+                },
+                {
+                  key: "delete",
+                  label: "Delete",
+                  destructive: true,
+                  onPress: () => {
+                    if (!actionMessage) return;
+                    void onDeleteMessage(actionMessage.id);
+                  },
+                },
+              ]
+            : []),
+        ]}
+      />
     </KeyboardAvoidingView>
   );
 }

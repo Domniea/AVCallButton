@@ -4,11 +4,13 @@ import {
   rehydrateAuthThunk,
   logoutThunk,
   fetchMeThunk,
+  updateMeThunk,
 } from "./auth.thunks";
 
 export type AppUser = {
   id: string;
   email: string;
+  displayName: string | null;
 };
 
 export type AuthStatus =
@@ -71,6 +73,14 @@ const authSlice = createSlice({
         state.user = null;
         state.status = "unauthenticated";
         state.error = action.payload ?? "Session expired";
+      })
+
+      .addCase(updateMeThunk.fulfilled, (state, action) => {
+        state.user = action.payload;
+        state.error = null;
+      })
+      .addCase(updateMeThunk.rejected, (state, action) => {
+        state.error = action.payload ?? "Could not update profile";
       })
 
       .addCase(logoutThunk.fulfilled, (state) => {

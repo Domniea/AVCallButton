@@ -55,6 +55,7 @@ export function ApiStack({ stack }: StackContext) {
     routes: {
       // Auth
       "GET /me": "src/functions/me/index.handler",
+      "PUT /me": "src/functions/me/index.handler",
       "DELETE /account": "src/functions/account/delete.handler",
 
       // Me (crew / self-scoped)
@@ -179,6 +180,10 @@ export function ApiStack({ stack }: StackContext) {
         "src/functions/chat/threads/messages/list.handler",
       "POST /chat/threads/{threadId}/messages":
         "src/functions/chat/threads/messages/create.handler",
+      "PATCH /chat/threads/{threadId}/messages/{messageId}":
+        "src/functions/chat/threads/messages/update.handler",
+      "DELETE /chat/threads/{threadId}/messages/{messageId}":
+        "src/functions/chat/threads/messages/delete.handler",
       "POST /chat/threads/{threadId}/read":
         "src/functions/chat/threads/read.handler",
 

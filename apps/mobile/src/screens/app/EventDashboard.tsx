@@ -1,9 +1,9 @@
-import React from "react";
-import { HStack } from "../../../components/ui/layout";
+import React, { useState } from "react";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
+import { BaseBottomSheet } from "../../../components/BaseBottomSheet";
 import { BaseButton } from "../../../components/BaseButton";
 import { LoadingScreen } from "../../../components/LoadingScreen";
 import { ScreenLayout } from "../../../components/ScreenLayout";
@@ -28,6 +28,7 @@ export default function EventDashboard() {
   const navigation = useNavigation<EventDashboardNav>();
   const route = useRoute<EventDashboardRoute>();
   const { workspaceId, eventId } = route.params;
+  const [manageOpen, setManageOpen] = useState(false);
 
   const {
     authStatus,
@@ -105,60 +106,78 @@ export default function EventDashboard() {
   ];
 
   return (
-    <ScreenLayout title={event.name} maxW="720">
-      <OverviewPhaseChrome
-        status={event.status}
-        phase={phase}
-        hint={structureHint}
-        overridden={phaseOverride != null}
-      />
-
-      {phase === "pre" ? (
-        <LeadSetupChecklist
-          checks={setupChecks}
-          onManageZones={goZones}
-          onManageStaff={goStaff}
+    <>
+      <ScreenLayout title={event.name} maxW="720">
+        <OverviewPhaseChrome
+          status={event.status}
+          phase={phase}
+          hint={structureHint}
+          overridden={phaseOverride != null}
         />
-      ) : null}
 
-      {phase === "live" ? (
-        <>
-          <EventAlertBoard
-            workspaceId={workspaceId}
-            eventId={eventId}
-            enabled={authStatus === "authenticated"}
+        {phase === "pre" ? (
+          <LeadSetupChecklist
+            checks={setupChecks}
+            onManageZones={goZones}
+            onManageStaff={goStaff}
           />
-          <HStack space={2} flexWrap="wrap">
-            <BaseButton
-              title="Manage zones"
-              variety="tertiary"
-              btnWidth="auto"
-              onPress={goZones}
+        ) : null}
+
+        {phase === "live" ? (
+          <>
+            <EventAlertBoard
+              workspaceId={workspaceId}
+              eventId={eventId}
+              enabled={authStatus === "authenticated"}
             />
             <BaseButton
-              title="Manage staff"
+              title="Manage"
               variety="tertiary"
               btnWidth="auto"
-              onPress={goStaff}
+              onPress={() => setManageOpen(true)}
             />
-          </HStack>
-        </>
-      ) : null}
+          </>
+        ) : null}
 
-      {phase === "post" ? (
-        <>
-          <PostEventSummary
-            eventName={event.name}
-            cancelled={event.status?.toUpperCase() === "CANCELLED"}
-            showMetricsStub
-          />
-          <EventAlertBoard
-            workspaceId={workspaceId}
-            eventId={eventId}
-            enabled={authStatus === "authenticated"}
-          />
-        </>
-      ) : null}
-    </ScreenLayout>
+        {phase === "post" ? (
+          <>
+            <PostEventSummary
+              eventName={event.name}
+              cancelled={event.status?.toUpperCase() === "CANCELLED"}
+              showMetricsStub
+            />
+            <EventAlertBoard
+              workspaceId={workspaceId}
+              eventId={eventId}
+              enabled={authStatus === "authenticated"}
+            />
+            <BaseButton
+              title="Manage"
+              variety="tertiary"
+              btnWidth="auto"
+              onPress={() => setManageOpen(true)}
+            />
+          </>
+        ) : null}
+      </ScreenLayout>
+
+      <BaseBottomSheet
+        isOpen={manageOpen}
+        onClose={() => setManageOpen(false)}
+        title="Manage event"
+        items={[
+          {
+            key: "zones",
+            label: "Zones & rooms",
+            onPress: goZones,
+          },
+          {
+            key: "staff",
+            label: "Staff",
+            onPress: goStaff,
+          },
+        ]}
+      />
+    </>
   );
 }

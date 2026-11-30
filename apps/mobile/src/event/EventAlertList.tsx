@@ -19,6 +19,7 @@ import {
 import { BaseButton } from "../../components/BaseButton";
 import { BaseCard } from "../../components/BaseCard";
 import { BasePill } from "../../components/BasePill";
+import { IconMoreButton } from "../../components/IconMoreButton";
 import { InlineAction } from "../../components/InlineAction";
 import { HStack, Text, VStack } from "../../components/ui/layout";
 import { useColorMode } from "../../providers/ColorModeProvider";
@@ -30,6 +31,10 @@ import {
   publishAlertBadgeCount,
   subscribeAlertList,
 } from "../lib/alerts/alertBadgeCount";
+import {
+  AlertActionsSheet,
+  type AlertActionsTarget,
+} from "./AlertActionsSheet";
 import {
   claimStatusLabel,
   formatAlertAge,
@@ -114,6 +119,9 @@ export function EventAlertList({
   const myUserId = useSelector((state: RootState) => state.auth.user?.id);
 
   const cached = getCachedEventAlerts(eventId);
+  const [actionTarget, setActionTarget] = useState<AlertActionsTarget | null>(
+    null,
+  );
   const [alerts, setAlerts] = useState<EventAlertListItem[]>(
     () => cached?.alerts ?? [],
   );
@@ -328,7 +336,21 @@ export function EventAlertList({
     [alerts, counts, eventId, loadAlerts],
   );
 
+  const openRoomForAlert = useCallback(
+    (alertId: string) => {
+      const alert = alerts.find((row) => row.id === alertId);
+      if (!alert) return;
+      navigation.navigate("roomDetail", {
+        workspaceId,
+        eventId,
+        roomId: alert.roomId,
+      });
+    },
+    [alerts, eventId, navigation, workspaceId],
+  );
+
   return (
+    <>
     <BaseCard title="Alerts" titleAlign="start" variant="elevated">
       <Text fontSize="sm" color={muted} mb={2}>
         Active requests across rooms. Resolve here or open a room for details.
@@ -458,49 +480,43 @@ export function EventAlertList({
               >
                 {alert.message?.trim() || "No message provided"}
               </Text>
-              <Text fontSize="xs" color={muted} numberOfLines={2}>
-                {zone}
-                {meta ? ` · ${meta}` : ""}
-              </Text>
-              {active ? (
-                <HStack
-                  space={1.5}
-                  alignItems="center"
-                  flexWrap="wrap"
-                  style={{ rowGap: 6 }}
+              <HStack space={1.5} alignItems="center">
+                <Text
+                  flex={1}
+                  fontSize="xs"
+                  color={muted}
+                  numberOfLines={1}
+                  style={{ minWidth: 0 }}
                 >
-                  {showClaim ? (
-                    <BaseButton
-                      title={busy ? "…" : "Claim"}
-                      variety="tertiary"
-                      size="sm"
-                      btnWidth="auto"
-                      isDisabled={busyAlertId !== null}
-                      onPress={() => void handleClaim(alert.id)}
+                  {zone}
+                  {meta ? ` · ${meta}` : ""}
+                </Text>
+                {active ? (
+                  <HStack space={1} alignItems="center" flexShrink={0}>
+                    {showClaim ? (
+                      <BaseButton
+                        title={busy ? "…" : "Claim"}
+                        variety="secondary"
+                        size="sm"
+                        btnWidth="auto"
+                        isDisabled={busyAlertId !== null}
+                        onPress={() => void handleClaim(alert.id)}
+                      />
+                    ) : null}
+                    <IconMoreButton
+                      disabled={busyAlertId !== null}
+                      accessibilityLabel={`Actions for ${alert.roomName}`}
+                      onPress={() =>
+                        setActionTarget({
+                          id: alert.id,
+                          roomName: alert.roomName,
+                          showClaim,
+                          backupAgain: Boolean(alert.backupRequestedAt),
+                        })
+                      }
                     />
-                  ) : null}
-                  <BaseButton
-                    title={
-                      busy
-                        ? "…"
-                        : alert.backupRequestedAt
-                          ? "Backup again"
-                          : "Need backup"
-                    }
-                    variety="tertiary"
-                    size="sm"
-                    btnWidth="auto"
-                    isDisabled={busyAlertId !== null}
-                    onPress={() => void handleBackup(alert.id)}
-                  />
-                  <BaseButton
-                    title={busy ? "…" : "Resolve"}
-                    variety="secondary"
-                    size="sm"
-                    btnWidth="auto"
-                    isDisabled={busyAlertId !== null}
-                    onPress={() => void handleResolve(alert.id)}
-                  />
+                  </HStack>
+                ) : (
                   <InlineAction
                     title="Open"
                     variant="outline"
@@ -513,26 +529,23 @@ export function EventAlertList({
                       })
                     }
                   />
-                </HStack>
-              ) : (
-                <InlineAction
-                  title="Open"
-                  variant="outline"
-                  icon="chevron-forward"
-                  onPress={() =>
-                    navigation.navigate("roomDetail", {
-                      workspaceId,
-                      eventId,
-                      roomId: alert.roomId,
-                    })
-                  }
-                />
-              )}
+                )}
+              </HStack>
             </VStack>
           );
         })}
       </VStack>
     </BaseCard>
+    <AlertActionsSheet
+      target={actionTarget}
+      busy={busyAlertId !== null}
+      onClose={() => setActionTarget(null)}
+      onClaim={(id) => void handleClaim(id)}
+      onBackup={(id) => void handleBackup(id)}
+      onResolve={(id) => void handleResolve(id)}
+      onOpenRoom={openRoomForAlert}
+    />
+    </>
   );
 }
 

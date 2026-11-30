@@ -49,14 +49,17 @@ function beginTeardownSuppression() {
 export async function teardownAblyRealtime(
   realtime: Realtime,
   channelNames: string[],
-  eventName: string,
+  eventName: string | readonly string[],
 ): Promise<void> {
   beginTeardownSuppression();
+  const events = typeof eventName === "string" ? [eventName] : [...eventName];
 
   for (const name of channelNames) {
     try {
       const channel = realtime.channels.get(name);
-      channel.unsubscribe(eventName);
+      for (const event of events) {
+        channel.unsubscribe(event);
+      }
       await channel.detach();
     } catch {
       // already detached / connection going away
@@ -79,7 +82,7 @@ export async function teardownAblyRealtime(
 export function scheduleAblyTeardown(
   realtime: Realtime | null | undefined,
   channelNames: string[],
-  eventName: string,
+  eventName: string | readonly string[],
   delayMs = 100,
 ): () => void {
   if (!realtime) return () => undefined;

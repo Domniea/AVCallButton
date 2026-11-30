@@ -15,11 +15,13 @@ import {
   fetchWorkspacesThunk,
   sendTestPush,
 } from "@av/store";
-import { logoutThunk } from "@av/store/src/auth";
+import { logoutThunk, updateMeThunk } from "@av/store/src/auth";
 
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseCard } from "../../../components/BaseCard";
+import { BaseInput } from "../../../components/BaseInput";
 import { ScreenLayout } from "../../../components/ScreenLayout";
+import { UserAvatar } from "../../../components/UserAvatar";
 import { useThemeColors } from "../../../hooks/useThemeColors";
 import { registerForPushNotifications } from "../../push/registerForPushNotifications";
 import {
@@ -56,6 +58,9 @@ export default function Settings() {
   const [deleteEventStatus, setDeleteEventStatus] = useState<string | null>(
     null,
   );
+  const [displayNameDraft, setDisplayNameDraft] = useState("");
+  const [profileStatus, setProfileStatus] = useState<string | null>(null);
+  const [savingProfile, setSavingProfile] = useState(false);
 
   useEffect(() => {
     void (async () => {
@@ -63,6 +68,10 @@ export default function Settings() {
       setPermission(status);
     })();
   }, []);
+
+  useEffect(() => {
+    setDisplayNameDraft(user?.displayName ?? "");
+  }, [user?.displayName]);
 
   useEffect(() => {
     if (authStatus === "authenticated" && workspaces.length === 0) {
@@ -237,37 +246,40 @@ export default function Settings() {
     }
   }, []);
 
+  const onSaveDisplayName = useCallback(() => {
+    const next = displayNameDraft.trim().replace(/\s+/g, " ");
+    if (next.length < 1 || next.length > 80) {
+      setProfileStatus("Name must be 1–80 characters.");
+      return;
+    }
+    setSavingProfile(true);
+    setProfileStatus(null);
+    void dispatch(updateMeThunk({ displayName: next }))
+      .unwrap()
+      .then(() => setProfileStatus("Saved. New chat messages will use this name."))
+      .catch((err: unknown) => {
+        setProfileStatus(
+          typeof err === "string" ? err : "Could not save display name.",
+        );
+      })
+      .finally(() => setSavingProfile(false));
+  }, [dispatch, displayNameDraft]);
+
   if (authStatus === "unauthenticated") {
     return null;
   }
 
-  const displayName = user?.email ?? user?.id ?? "Account";
-  const initials = displayName
-    .split(/[@\s._-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
+  const headerName =
+    user?.displayName?.trim() || user?.email || user?.id || "Account";
 
   return (
     <ScreenLayout title="Settings" showBack showMenu={false} maxW="640">
       <BaseCard variant="elevated">
         <HStack space={3} alignItems="center">
-          <VStack
-            alignItems="center"
-            justifyContent="center"
-            w={12}
-            h={12}
-            borderRadius="full"
-            bg="primary.100"
-          >
-            <Text fontSize="md" fontWeight="bold" color="primary.700">
-              {initials || "?"}
-            </Text>
-          </VStack>
+          <UserAvatar name={headerName} size={48} />
           <VStack flex={1} space={0.5}>
             <Text fontSize="md" fontWeight="semibold" color={text} numberOfLines={1}>
-              {displayName}
+              {headerName}
             </Text>
             <Text fontSize="sm" color={muted}>
               {activeWorkspace?.name
@@ -276,6 +288,39 @@ export default function Settings() {
             </Text>
           </VStack>
         </HStack>
+      </BaseCard>
+
+      <BaseCard title="Profile" titleAlign="start" variant="outline">
+        <VStack space={3} alignItems="stretch">
+          <Text fontSize="sm" color={muted}>
+            Display name shows in group chat as first name + last initial (e.g.
+            Ada L.). Your avatar is initials until profile photo upload ships.
+          </Text>
+          <BaseInput
+            value={displayNameDraft}
+            onChangeText={setDisplayNameDraft}
+            placeholder="First Last"
+            autoCapitalize="words"
+            autoCorrect
+            returnKeyType="done"
+            onSubmitEditing={onSaveDisplayName}
+          />
+          <Text fontSize="xs" color={muted}>
+            {user?.email ?? ""}
+          </Text>
+          <BaseButton
+            title={savingProfile ? "Saving…" : "Save name"}
+            variety="primary"
+            btnWidth="auto"
+            isDisabled={savingProfile}
+            onPress={onSaveDisplayName}
+          />
+          {profileStatus ? (
+            <Text fontSize="sm" color={text}>
+              {profileStatus}
+            </Text>
+          ) : null}
+        </VStack>
       </BaseCard>
 
       <HStack space={2} flexWrap="wrap">
@@ -401,7 +446,7 @@ export default function Settings() {
 
       <BaseCard title="More coming soon" titleAlign="start" variant="outline">
         <Text fontSize="sm" color={muted}>
-          Password, profile, and other account settings will live here.
+          Password, profile photo, and other account settings will live here.
         </Text>
       </BaseCard>
     </ScreenLayout>

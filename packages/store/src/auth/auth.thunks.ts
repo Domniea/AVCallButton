@@ -6,7 +6,7 @@ import {
   normalizeAuthState,
 } from "@av/auth-client";
 import { fetchAuthSession } from "aws-amplify/auth";
-import { fetchMe } from "./auth.api";
+import { fetchMe, updateMe } from "./auth.api";
 import type { AppUser } from "./authSlice";
 
 export const loginThunk = createAsyncThunk<
@@ -42,6 +42,21 @@ export const fetchMeThunk = createAsyncThunk<
   } catch (err) {
     await normalizeAuthState();
     return rejectWithValue("Unauthorized");
+  }
+});
+
+export const updateMeThunk = createAsyncThunk<
+  AppUser,
+  { displayName: string },
+  { rejectValue: string }
+>("auth/updateMe", async ({ displayName }, { rejectWithValue }) => {
+  try {
+    const token = await getIdToken();
+    if (!token) return rejectWithValue("No access token");
+    return await updateMe(token, { displayName });
+  } catch (err) {
+    console.error("updateMeThunk failed:", err);
+    return rejectWithValue("Could not update profile");
   }
 });
 

@@ -7,8 +7,12 @@ import type { Message, Realtime } from "ably";
 export async function subscribeAblyChannel(
   client: Realtime,
   channelName: string,
-  eventName: string,
+  eventName: string | readonly string[],
   onMessage: (message: Message) => void,
 ): Promise<void> {
-  await client.channels.get(channelName).subscribe(eventName, onMessage);
+  const channel = client.channels.get(channelName);
+  const events = typeof eventName === "string" ? [eventName] : [...eventName];
+  await Promise.all(
+    events.map((name) => channel.subscribe(name, onMessage)),
+  );
 }

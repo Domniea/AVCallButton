@@ -150,11 +150,13 @@ describe.skipIf(!hasDatabase)("chat threads (integration)", () => {
     const m1 = await createThreadMessage(prisma, {
       threadId: thread.id,
       senderId: ctx.ownerUserId,
+      senderDisplayName: "Owner O.",
       body: "first",
     });
     const m2 = await createThreadMessage(prisma, {
       threadId: thread.id,
       senderId: ctx.ownerUserId,
+      senderDisplayName: "Owner O.",
       body: "second",
     });
 

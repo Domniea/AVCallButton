@@ -1,5 +1,8 @@
 export {
   CHAT_MESSAGE_CREATED_EVENT,
+  CHAT_MESSAGE_UPDATED_EVENT,
+  CHAT_MESSAGE_DELETED_EVENT,
+  CHAT_THREAD_MESSAGE_EVENTS,
   chatThreadChannelName,
   normalizeAblyChatMessage,
   parseAblyMessageData,

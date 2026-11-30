@@ -6,6 +6,8 @@ export type ChatMessage = {
   id: string;
   threadId: string;
   senderId: string;
+  /** Short label stamped at send — e.g. "Ada L." */
+  senderDisplayName: string | null;
   body: string;
   createdAt: string;
   editedAt: string | null;
@@ -109,6 +111,34 @@ export async function createThreadMessage(
   const res = await api.post<{ message: ChatMessage }>(
     `/chat/threads/${threadId}/messages`,
     { body },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return res.data;
+}
+
+export async function updateThreadMessage(
+  token: string,
+  threadId: string,
+  messageId: string,
+  body: string,
+): Promise<{ message: ChatMessage }> {
+  const api = getApiClient();
+  const res = await api.patch<{ message: ChatMessage }>(
+    `/chat/threads/${threadId}/messages/${messageId}`,
+    { body },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return res.data;
+}
+
+export async function deleteThreadMessage(
+  token: string,
+  threadId: string,
+  messageId: string,
+): Promise<{ message: ChatMessage }> {
+  const api = getApiClient();
+  const res = await api.delete<{ message: ChatMessage }>(
+    `/chat/threads/${threadId}/messages/${messageId}`,
     { headers: { Authorization: `Bearer ${token}` } },
   );
   return res.data;

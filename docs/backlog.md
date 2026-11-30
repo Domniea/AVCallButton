@@ -81,8 +81,8 @@ Priority: **P0** = next up · **P1** = soon · **P2** = later · **P3** = park
 - [x] Lead with mute on, not on coverage → no guest-alert push; board/list still update  
 - [x] Lead with mute on, also on zone/room coverage → still gets alert push  
 - [x] Need backup still pages muted leads  
-- [x] Zone/room-only crew → unchanged; mute card only for lead+  
-- [x] Mobile Alerts tab mute card  
+- [x] Zone/room-only crew → unchanged; snooze control only for lead+  
+- [x] Mobile Alerts tab snooze (header + bottom sheet)  
 
 **Shape:** `GET|PUT /me/events/{eventId}/alert-push-prefs`
 
@@ -162,6 +162,9 @@ After role chooser: attendee path gets categories (AV / lights / furniture / tem
 - [x] P0 Lead alert push mute (timed snooze on Alerts tab)  
 - [x] P0 Claim + Need backup (API + mobile Alerts/room detail; Claim when coverage≥2)  
 - [x] Chat inbox cleanup — Event / Zones▾ / DMs▾ (mobile + web)  
+- [x] Profile display name + chat sender labels (first + last initial) + initials avatar  
+- [x] Post-auth profile onboarding gate (name required; photo picker preview)  
+- [ ] P1 Persist profile photo (S3 avatar upload; replace initials when set)  
 - [ ] P1 Push deep link  
 - [ ] P1 Smarter lead defaults (after mute learns from real use)  
 - [ ] P2 Auto-claim / hide Claim for solo coverage (Need backup still shown)  

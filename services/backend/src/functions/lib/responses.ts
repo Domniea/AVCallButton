@@ -5,6 +5,13 @@ export function badRequest(message: string) {
   };
 }
 
+export function unauthorized(message: string) {
+  return {
+    statusCode: 401,
+    body: JSON.stringify({ error: message }),
+  };
+}
+
 export function forbidden(message: string) {
   return {
     statusCode: 403,

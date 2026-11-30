@@ -9,7 +9,7 @@ import { ScreenLayout } from "../../../components/ScreenLayout";
 import { Text, VStack } from "../../../components/ui/layout";
 import { useThemeColors } from "../../../hooks/useThemeColors";
 import { EventAlertList } from "../../event/EventAlertList";
-import { LeadAlertMuteCard } from "../../event/LeadAlertMuteCard";
+import { useLeadAlertSnooze } from "../../event/LeadAlertSnooze";
 import {
   getLastSession,
   type LastSession,
@@ -43,6 +43,11 @@ export default function AlertsHome() {
     }, []),
   );
 
+  const snooze = useLeadAlertSnooze(
+    session?.eventId ?? "",
+    authStatus === "authenticated" && Boolean(session?.eventId),
+  );
+
   if (authStatus === "idle" || authStatus === "loading" || !sessionReady) {
     return <LoadingScreen message="Checking session…" />;
   }
@@ -62,18 +67,22 @@ export default function AlertsHome() {
   }
 
   return (
-    <ScreenLayout title="Alerts" maxW="720">
-      <VStack space={3}>
-        <LeadAlertMuteCard
-          eventId={session.eventId}
-          enabled={authStatus === "authenticated"}
-        />
-        <EventAlertList
-          workspaceId={session.workspaceId}
-          eventId={session.eventId}
-          enabled={authStatus === "authenticated"}
-        />
-      </VStack>
-    </ScreenLayout>
+    <>
+      <ScreenLayout
+        title="Alerts"
+        maxW="720"
+        headerRight={snooze.headerRight}
+      >
+        <VStack space={3}>
+          {snooze.status}
+          <EventAlertList
+            workspaceId={session.workspaceId}
+            eventId={session.eventId}
+            enabled={authStatus === "authenticated"}
+          />
+        </VStack>
+      </ScreenLayout>
+      {snooze.sheet}
+    </>
   );
 }

@@ -5,6 +5,7 @@ export function chatMessageToApi(message: ChatMessage) {
     id: message.id,
     threadId: message.threadId,
     senderId: message.senderId,
+    senderDisplayName: message.senderDisplayName ?? null,
     body: message.body,
     createdAt: message.createdAt.toISOString(),
     editedAt: message.editedAt?.toISOString() ?? null,

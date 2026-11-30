@@ -9,6 +9,7 @@ import type { RootState } from "@av/store";
 import { LoadingScreen } from "../../components/LoadingScreen";
 import { useColorMode } from "../../providers/ColorModeProvider";
 import { useNavColors } from "../../hooks/useNavColors";
+import ProfileSetup from "../screens/onboarding/ProfileSetup";
 import AuthNavigator from "./AuthNavigator";
 import MainNavigator from "./MainNavigator";
 import { navigationRef } from "./navigationRef";
@@ -63,6 +64,7 @@ const linking = {
 
 export default function RootNavigator() {
   const authStatus = useSelector((state: RootState) => state.auth.status);
+  const user = useSelector((state: RootState) => state.auth.user);
   const { colorMode } = useColorMode();
   const { navThemeColors } = useNavColors();
   const isDark = colorMode === "dark";
@@ -74,19 +76,28 @@ export default function RootNavigator() {
     },
   };
 
+  let tree;
+  if (authStatus === "idle" || authStatus === "loading") {
+    tree = <LoadingScreen message="Checking session…" />;
+  } else if (authStatus === "authenticated") {
+    if (!user) {
+      tree = <LoadingScreen message="Loading profile…" />;
+    } else if (!user.displayName?.trim()) {
+      tree = <ProfileSetup />;
+    } else {
+      tree = <MainNavigator />;
+    }
+  } else {
+    tree = <AuthNavigator />;
+  }
+
   return (
     <NavigationContainer
       ref={navigationRef}
       linking={linking as any}
       theme={navTheme}
     >
-      {authStatus === "idle" || authStatus === "loading" ? (
-        <LoadingScreen message="Checking session…" />
-      ) : authStatus === "authenticated" ? (
-        <MainNavigator />
-      ) : (
-        <AuthNavigator />
-      )}
+      {tree}
     </NavigationContainer>
   );
 }

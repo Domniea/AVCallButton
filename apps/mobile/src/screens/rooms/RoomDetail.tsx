@@ -19,12 +19,17 @@ import {
 import { BaseBottomSheet } from "../../../components/BaseBottomSheet";
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseCard } from "../../../components/BaseCard";
+import { IconMoreButton } from "../../../components/IconMoreButton";
 import { LoadingScreen } from "../../../components/LoadingScreen";
 import { RoomCallLinkActions } from "../../../components/RoomCallLinkActions";
 import { ScreenLayout } from "../../../components/ScreenLayout";
 import { useColorMode } from "../../../providers/ColorModeProvider";
 import { useThemeColors } from "../../../hooks/useThemeColors";
 import AssignCoverageModal from "../zones/AssignCoverageModal";
+import {
+  AlertActionsSheet,
+  type AlertActionsTarget,
+} from "../../event/AlertActionsSheet";
 import { CoverageList, DetailRow } from "../../event/EventUi";
 import { apiErrorMessage, removingMembershipIdFor } from "../../event/eventHelpers";
 import { useEventCoverage } from "../../event/useEventCoverage";
@@ -72,8 +77,10 @@ export default function RoomDetailScreen() {
   const { colorMode } = useColorMode();
   const { muted, text, border } = useThemeColors();
   const [assignCoverageModalOpen, setAssignCoverageModalOpen] = useState(false);
-  const [uploadSheetOpen, setUploadSheetOpen] = useState(false);
+  const [docsMenuOpen, setDocsMenuOpen] = useState(false);
   const [docsSheetOpen, setDocsSheetOpen] = useState(false);
+  const [alertActionTarget, setAlertActionTarget] =
+    useState<AlertActionsTarget | null>(null);
   const [files, setFiles] = useState<StoredFile[]>([]);
   const [filesLoading, setFilesLoading] = useState(true);
   const [filesError, setFilesError] = useState<string | null>(null);
@@ -332,7 +339,7 @@ export default function RoomDetailScreen() {
 
   const handleUpload = useCallback(
     async (source: RoomDocumentSource) => {
-      setUploadSheetOpen(false);
+      setDocsMenuOpen(false);
       setFilesError(null);
       // Let the action sheet finish dismissing before presenting a system picker.
       await new Promise((resolve) => setTimeout(resolve, 300));
@@ -578,38 +585,41 @@ export default function RoomDetailScreen() {
                   <Text fontSize="sm" color={text}>
                     {alert.message?.trim() || "No message provided"}
                   </Text>
-                  <HStack space={2} flexWrap="wrap" style={{ rowGap: 8 }}>
+                  <HStack
+                    space={1.5}
+                    alignItems="center"
+                    justifyContent="flex-end"
+                  >
                     {showClaim ? (
                       <BaseButton
                         title={busy ? "…" : "Claim"}
-                        variety="tertiary"
+                        variety="secondary"
                         size="sm"
                         btnWidth="auto"
                         isDisabled={busyAlertId !== null}
                         onPress={() => void handleClaimAlert(alert.id)}
                       />
-                    ) : null}
-                    <BaseButton
-                      title={
-                        busy
-                          ? "…"
-                          : alert.backupRequestedAt
-                            ? "Backup again"
-                            : "Need backup"
+                    ) : (
+                      <BaseButton
+                        title={busy ? "…" : "Resolve"}
+                        variety="secondary"
+                        size="sm"
+                        btnWidth="auto"
+                        isDisabled={busyAlertId !== null}
+                        onPress={() => void handleResolveAlert(alert.id)}
+                      />
+                    )}
+                    <IconMoreButton
+                      disabled={busyAlertId !== null}
+                      accessibilityLabel="Alert actions"
+                      onPress={() =>
+                        setAlertActionTarget({
+                          id: alert.id,
+                          roomName: roomName,
+                          showClaim,
+                          backupAgain: Boolean(alert.backupRequestedAt),
+                        })
                       }
-                      variety="tertiary"
-                      size="sm"
-                      btnWidth="auto"
-                      isDisabled={busyAlertId !== null}
-                      onPress={() => void handleBackupAlert(alert.id)}
-                    />
-                    <BaseButton
-                      title={busy ? "…" : "Resolve"}
-                      variety="secondary"
-                      size="sm"
-                      btnWidth="auto"
-                      isDisabled={busyAlertId !== null}
-                      onPress={() => void handleResolveAlert(alert.id)}
                     />
                   </HStack>
                 </VStack>
@@ -661,30 +671,23 @@ export default function RoomDetailScreen() {
               </VStack>
             ) : null}
 
-            <HStack space={2} flexWrap="wrap">
-              {files.length > 0 ? (
-                <BaseButton
-                  title={
-                    openingFileId
+            {files.length > 0 || canUploadFiles ? (
+              <BaseButton
+                title={
+                  uploading
+                    ? "Uploading…"
+                    : openingFileId
                       ? "Opening…"
-                      : `View packet (${files.length})`
-                  }
-                  variety="tertiary"
-                  btnWidth="auto"
-                  isDisabled={Boolean(openingFileId) || uploading}
-                  onPress={() => setDocsSheetOpen(true)}
-                />
-              ) : null}
-              {canUploadFiles ? (
-                <BaseButton
-                  title={uploading ? "Uploading…" : "Upload"}
-                  variety="tertiary"
-                  btnWidth="auto"
-                  isDisabled={uploading || Boolean(openingFileId)}
-                  onPress={() => setUploadSheetOpen(true)}
-                />
-              ) : null}
-            </HStack>
+                      : files.length > 0
+                        ? `Documents (${files.length})`
+                        : "Documents"
+                }
+                variety="tertiary"
+                btnWidth="auto"
+                isDisabled={uploading || Boolean(openingFileId)}
+                onPress={() => setDocsMenuOpen(true)}
+              />
+            ) : null}
           </VStack>
         </BaseCard>
 
@@ -725,35 +728,61 @@ export default function RoomDetailScreen() {
         onAssigned={handleCoverageAssigned}
       />
 
+      <AlertActionsSheet
+        target={alertActionTarget}
+        busy={busyAlertId !== null}
+        onClose={() => setAlertActionTarget(null)}
+        onClaim={(id) => void handleClaimAlert(id)}
+        onBackup={(id) => void handleBackupAlert(id)}
+        onResolve={(id) => void handleResolveAlert(id)}
+      />
+
       <BaseBottomSheet
-        isOpen={uploadSheetOpen}
-        onClose={() => setUploadSheetOpen(false)}
-        title="Add document"
+        isOpen={docsMenuOpen}
+        onClose={() => setDocsMenuOpen(false)}
+        title="Documents"
+        subtitle="Room packet and uploads"
         items={[
-          {
-            key: "camera",
-            label: "Take photo",
-            isDisabled: uploading,
-            onPress: () => {
-              void handleUpload("camera");
-            },
-          },
-          {
-            key: "library",
-            label: "Photo library",
-            isDisabled: uploading,
-            onPress: () => {
-              void handleUpload("library");
-            },
-          },
-          {
-            key: "files",
-            label: "Browse files",
-            isDisabled: uploading,
-            onPress: () => {
-              void handleUpload("files");
-            },
-          },
+          ...(files.length > 0
+            ? [
+                {
+                  key: "packet",
+                  label: `View packet (${files.length})`,
+                  isDisabled: uploading || Boolean(openingFileId),
+                  onPress: () => {
+                    setTimeout(() => setDocsSheetOpen(true), 250);
+                  },
+                },
+              ]
+            : []),
+          ...(canUploadFiles
+            ? [
+                {
+                  key: "camera",
+                  label: "Take photo",
+                  isDisabled: uploading,
+                  onPress: () => {
+                    void handleUpload("camera");
+                  },
+                },
+                {
+                  key: "library",
+                  label: "Photo library",
+                  isDisabled: uploading,
+                  onPress: () => {
+                    void handleUpload("library");
+                  },
+                },
+                {
+                  key: "files",
+                  label: "Browse files",
+                  isDisabled: uploading,
+                  onPress: () => {
+                    void handleUpload("files");
+                  },
+                },
+              ]
+            : []),
         ]}
       />
 

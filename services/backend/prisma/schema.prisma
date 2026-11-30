@@ -415,19 +415,29 @@ model ChatThreadMember {
 }
 
 model ChatMessage {
-  id        String    @id @default(uuid())
-  threadId  String
-  senderId  String
-  body      String
-  createdAt DateTime  @default(now())
-  editedAt  DateTime?
-  deletedAt DateTime?
+  id                 String    @id @default(uuid())
+  threadId           String
+  senderId           String
+  /// Snapshot at send time — "Ada L." style label for group chat.
+  senderDisplayName  String?
+  body               String
+  createdAt          DateTime  @default(now())
+  editedAt           DateTime?
+  deletedAt          DateTime?
 
   thread        ChatThread         @relation(fields: [threadId], references: [id], onDelete: Cascade)
   readByMembers ChatThreadMember[] @relation("MemberLastRead")
 
   @@index([threadId, createdAt])
   @@index([senderId])
+}
+
+/// App-owned profile for a Cognito user (display name, later avatar, etc.).
+model UserProfile {
+  userId      String   @id
+  displayName String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 /// Metadata for an S3 object. Bytes live in S3; this row is what the app lists/authz against.

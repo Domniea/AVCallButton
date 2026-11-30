@@ -3,32 +3,76 @@ import type {
 } from "aws-lambda";
 
 import { normalizeEmail } from "../lib/email";
+import { parseDisplayName } from "../lib/displayName";
+import { prisma } from "../lib/prisma";
+import {
+  getUserProfile,
+  upsertUserDisplayName,
+} from "../lib/userProfile";
+import { badRequest, serverError, unauthorized } from "../lib/responses";
 
-export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer =
-  async (event) => {
-    try {
-      const claims = event.requestContext.authorizer.jwt.claims;
+async function mePayload(userId: string, email: string) {
+  const profile = await getUserProfile(prisma, userId);
+  return {
+    id: userId,
+    email,
+    displayName: profile?.displayName ?? null,
+  };
+}
 
-      const userId = claims.sub as string;
-      const email = normalizeEmail(claims.email);
+export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
+  event,
+) => {
+  try {
+    const claims = event.requestContext.authorizer?.jwt?.claims;
+    if (!claims?.sub) return unauthorized("Unauthorized");
 
+    const userId = claims.sub as string;
+    const email = normalizeEmail(claims.email);
+
+    const method = (event.requestContext.http?.method ?? "GET").toUpperCase();
+
+    if (method === "GET") {
       return {
         statusCode: 200,
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          id: userId,
-          email,
-        }),
-      };
-    } catch (error) {
-      return {
-        statusCode: 401,
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ error: "Unauthorized" }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(await mePayload(userId, email)),
       };
     }
-  };
+
+    if (method === "PUT") {
+      if (!event.body) return badRequest("Missing request body");
+      let body: unknown;
+      try {
+        body = JSON.parse(event.body);
+      } catch {
+        return badRequest("Invalid JSON");
+      }
+      if (typeof body !== "object" || body === null) {
+        return badRequest("Invalid body");
+      }
+
+      const displayName = parseDisplayName(
+        (body as Record<string, unknown>).displayName,
+      );
+      if (!displayName) {
+        return badRequest("displayName must be 1–80 characters");
+      }
+
+      await upsertUserDisplayName(prisma, userId, displayName);
+      return {
+        statusCode: 200,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(await mePayload(userId, email)),
+      };
+    }
+
+    return badRequest("Method not allowed");
+  } catch (error) {
+    console.error("Failed /me:", error);
+    if (error instanceof Error && error.message === "INVALID_DISPLAY_NAME") {
+      return badRequest("displayName must be 1–80 characters");
+    }
+    return serverError("Failed to load profile");
+  }
+};

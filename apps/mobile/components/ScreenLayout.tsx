@@ -27,6 +27,8 @@ interface ScreenLayoutProps {
    */
   showMenu?: boolean;
   maxW?: string | number;
+  /** Trailing control in the in-screen header (e.g. Snooze). */
+  headerRight?: ReactNode;
   refreshControl?: ReactElement<RefreshControlProps>;
   children: ReactNode;
 }
@@ -37,6 +39,7 @@ export function ScreenLayout({
   showBack,
   showMenu,
   maxW = "960",
+  headerRight,
   refreshControl,
   children,
 }: ScreenLayoutProps) {
@@ -85,7 +88,7 @@ export function ScreenLayout({
         keyboardShouldPersistTaps="handled"
       >
         <View style={[styles.inner, { maxWidth }]}>
-          {showBackButton || showMenuButton || title ? (
+          {showBackButton || showMenuButton || title || headerRight ? (
             <View style={styles.header}>
               {showBackButton ? (
                 <ScreenBackButton />
@@ -101,6 +104,11 @@ export function ScreenLayout({
                     </Text>
                   ) : null}
                 </View>
+              ) : (
+                <View style={styles.titleBlock} />
+              )}
+              {headerRight ? (
+                <View style={styles.headerRight}>{headerRight}</View>
               ) : null}
             </View>
           ) : subtitle ? (
@@ -135,6 +143,11 @@ const styles = StyleSheet.create({
   titleBlock: {
     flex: 1,
     gap: 4,
+    minWidth: 0,
+  },
+  headerRight: {
+    flexShrink: 0,
+    marginLeft: 8,
   },
   title: {
     fontSize: 22,

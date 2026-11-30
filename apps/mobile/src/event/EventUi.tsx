@@ -1,8 +1,11 @@
-import React from "react";
+import React, { useState } from "react";
+import * as Clipboard from "expo-clipboard";
 import { Box, VStack, Text, HStack, useColorModeValue } from "../../components/ui/layout";
 
 import type { RosterAssignment } from "@av/store";
+import { BaseBottomSheet } from "../../components/BaseBottomSheet";
 import { BasePill } from "../../components/BasePill";
+import { IconMoreButton } from "../../components/IconMoreButton";
 import { InlineAction } from "../../components/InlineAction";
 import { coverageLabel, type CoverageEntry } from "./eventHelpers";
 
@@ -32,41 +35,109 @@ export function StaffRow({
   email,
   subtitle,
   badge,
+  onChangeRole,
 }: {
   email: string | null;
   subtitle?: string;
   badge: string;
+  onChangeRole?: () => void;
 }) {
   const rowBorder = useColorModeValue("cardBorder", "cardBorderDark");
   const surface = useColorModeValue("surface", "surfaceDark");
   const textColor = useColorModeValue("text", "textDark");
   const muted = useColorModeValue("muted", "mutedDark");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const label = email ?? "—";
+  const initials = label
+    .split(/[@\s._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
 
   return (
-    <HStack
-      justifyContent="space-between"
-      alignItems="center"
-      space={3}
-      py={2}
-      px={3}
-      borderWidth={1}
-      borderColor={rowBorder}
-      borderRadius="lg"
-      bg={surface}
-      shadow="subtle"
-    >
-      <Box flex={1}>
-        <Text fontSize="sm" color={textColor} numberOfLines={1}>
-          {email ?? "—"}
-        </Text>
-        {subtitle ? (
-          <Text fontSize="xs" color={muted}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </Box>
-      <BasePill label={badge} variant="outline" />
-    </HStack>
+    <>
+      <HStack
+        justifyContent="space-between"
+        alignItems="center"
+        space={3}
+        py={2.5}
+        px={3}
+        borderWidth={1}
+        borderColor={rowBorder}
+        borderRadius="lg"
+        bg={surface}
+        shadow="subtle"
+      >
+        <HStack flex={1} space={3} alignItems="center">
+          <Box
+            w={9}
+            h={9}
+            borderRadius="full"
+            bg="primary.100"
+            alignItems="center"
+            justifyContent="center"
+          >
+            <Text fontSize="xs" fontWeight="bold" color="primary.700">
+              {initials || "?"}
+            </Text>
+          </Box>
+          <Box flex={1}>
+            <Text
+              fontSize="sm"
+              fontWeight="semibold"
+              color={textColor}
+              numberOfLines={1}
+            >
+              {label}
+            </Text>
+            {subtitle ? (
+              <Text fontSize="xs" color={muted}>
+                {subtitle}
+              </Text>
+            ) : null}
+          </Box>
+        </HStack>
+        <HStack space={1} alignItems="center">
+          <BasePill label={badge} variant="outline" />
+          {email ? (
+            <IconMoreButton
+              accessibilityLabel={`Actions for ${email}`}
+              onPress={() => setMenuOpen(true)}
+            />
+          ) : null}
+        </HStack>
+      </HStack>
+
+      <BaseBottomSheet
+        isOpen={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        title={email ?? "Staff"}
+        subtitle={subtitle}
+        items={
+          email
+            ? [
+                ...(onChangeRole
+                  ? [
+                      {
+                        key: "change-role",
+                        label: "Change role",
+                        onPress: onChangeRole,
+                      },
+                    ]
+                  : []),
+                {
+                  key: "copy",
+                  label: "Copy email",
+                  onPress: () => {
+                    void Clipboard.setStringAsync(email);
+                  },
+                },
+              ]
+            : []
+        }
+      />
+    </>
   );
 }
 
@@ -91,6 +162,11 @@ export function CoverageList({
   const textColor = useColorModeValue("text", "textDark");
   const rowBorder = useColorModeValue("cardBorder", "cardBorderDark");
   const surface = useColorModeValue("surface", "surfaceDark");
+  const [menuRow, setMenuRow] = useState<CoverageEntry | null>(null);
+
+  const menuLabel = menuRow ? coverageLabel(menuRow, roster) : "Coverage";
+  const isRemoving =
+    menuRow != null && removingMembershipId === menuRow.membershipId;
 
   return (
     <Box>
@@ -118,7 +194,7 @@ export function CoverageList({
       ) : (
         <VStack space={2}>
           {rows.map((row) => {
-            const isRemoving = removingMembershipId === row.membershipId;
+            const removing = removingMembershipId === row.membershipId;
             return (
               <HStack
                 key={row.id}
@@ -141,11 +217,10 @@ export function CoverageList({
                   {coverageLabel(row, roster)}
                 </Text>
                 {onRemove ? (
-                  <InlineAction
-                    title={isRemoving ? "Removing…" : "Remove"}
-                    variant="danger"
-                    disabled={isRemoving}
-                    onPress={() => onRemove(row.membershipId)}
+                  <IconMoreButton
+                    disabled={removing}
+                    accessibilityLabel="Coverage actions"
+                    onPress={() => setMenuRow(row)}
                   />
                 ) : null}
               </HStack>
@@ -153,6 +228,25 @@ export function CoverageList({
           })}
         </VStack>
       )}
+
+      <BaseBottomSheet
+        isOpen={menuRow != null}
+        onClose={() => setMenuRow(null)}
+        title={menuLabel}
+        items={
+          onRemove && menuRow
+            ? [
+                {
+                  key: "remove",
+                  label: isRemoving ? "Removing…" : "Remove from coverage",
+                  destructive: true,
+                  isDisabled: isRemoving,
+                  onPress: () => onRemove(menuRow.membershipId),
+                },
+              ]
+            : []
+        }
+      />
     </Box>
   );
 }

@@ -66,6 +66,7 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
           roleRank: ownerRole.rank,
           roleName: ownerRole.name,
           createdAt: workspace.createdAt,
+          eventCount: 0,
         },
       }),
     };

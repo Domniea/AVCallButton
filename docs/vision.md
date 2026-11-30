@@ -73,4 +73,6 @@ Attendee volume may need aggregation/gates so 9000 people don’t create 9000 pu
 
 - System today: [`architecture.md`](./architecture.md)
 - Building the dash: [`room-alert-dashboard.md`](./room-alert-dashboard.md)
+- What’s next: [`backlog.md`](./backlog.md)
+- In-room ops / schedules (progressive, optional): [`in-room-ops.md`](./in-room-ops.md)
 - Chat: [`chat-plan.md`](./chat-plan.md)

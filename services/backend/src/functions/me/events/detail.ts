@@ -6,6 +6,8 @@ import {
   formatEventMeta,
   formatMyCoverage,
 } from "../../lib/mappers/me";
+import { displayWorkspaceName } from "../../lib/mappers/workspace";
+import { guestPersonalOwnerLabelsByWorkspaceId } from "../../lib/personalWorkspaceOwnerLabels";
 import { prisma } from "../../lib/prisma";
 import { badRequest, forbidden, serverError } from "../../lib/responses";
 
@@ -47,6 +49,14 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
       eventRooms,
     });
 
+    const guestLabels = await guestPersonalOwnerLabelsByWorkspaceId({
+      viewerUserId: userId,
+      workspaces: [entry.event.workspace],
+    });
+    const workspaceName = displayWorkspaceName(entry.event.workspace, userId, {
+      guestOwnerLabel: guestLabels.get(entry.event.workspace.id),
+    });
+
     return {
       statusCode: 200,
       body: JSON.stringify({
@@ -54,7 +64,7 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
         event: formatEventMeta(entry.event),
         workspace: {
           id: entry.event.workspace.id,
-          name: entry.event.workspace.name,
+          name: workspaceName,
         },
         ...coverage,
       }),

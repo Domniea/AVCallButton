@@ -8,6 +8,7 @@ import {
 import { chatMessageToApi } from "../../../lib/mappers/chat";
 import { prisma } from "../../../lib/prisma";
 import { badRequest, forbidden, serverError } from "../../../lib/responses";
+import { avatarUrlsForUserIds } from "../../../lib/userProfile";
 
 export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
   event,
@@ -37,10 +38,19 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
       after,
     });
 
+    const avatarByUser = await avatarUrlsForUserIds(
+      prisma,
+      messages.map((m) => m.senderId),
+    );
+
     return {
       statusCode: 200,
       body: JSON.stringify({
-        messages: messages.map(chatMessageToApi),
+        messages: messages.map((message) =>
+          chatMessageToApi(message, {
+            senderAvatarUrl: avatarByUser.get(message.senderId) ?? null,
+          }),
+        ),
         hasMore,
       }),
     };

@@ -8,6 +8,7 @@ export type CallMeta = {
 };
 
 export type HelpAlertPriority = "HIGH" | "MEDIUM";
+export type HelpAlertRequesterType = "PRESENTER" | "ATTENDEE";
 
 export type CreateHelpAlertResult = {
   alertId: string;
@@ -30,15 +31,26 @@ export async function fetchCallMeta(callToken: string): Promise<CallMeta> {
 
 export async function createHelpAlert(
   callToken: string,
-  input?: { message?: string; priority?: HelpAlertPriority },
+  input?: {
+    message?: string;
+    priority?: HelpAlertPriority;
+    requesterType?: HelpAlertRequesterType;
+  },
 ): Promise<CreateHelpAlertResult> {
   const api = getApiClient();
-  const body: { message?: string; priority?: HelpAlertPriority } = {};
+  const body: {
+    message?: string;
+    priority?: HelpAlertPriority;
+    requesterType?: HelpAlertRequesterType;
+  } = {};
   if (input?.message && input.message.trim().length > 0) {
     body.message = input.message.trim();
   }
   if (input?.priority) {
     body.priority = input.priority;
+  }
+  if (input?.requesterType) {
+    body.requesterType = input.requesterType;
   }
   const res = await api.post<CreateHelpAlertResult>(
     `/public/call/${encodeURIComponent(callToken)}/alerts`,

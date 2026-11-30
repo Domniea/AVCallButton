@@ -14,6 +14,8 @@ interface ListRowProps {
   subtitle?: string;
   meta?: string;
   accentColor?: string;
+  /** Denser padding/type for board-style lists. */
+  compact?: boolean;
   onPress?: () => void;
   rightElement?: ReactNode;
   children?: ReactNode;
@@ -24,6 +26,7 @@ export function ListRow({
   subtitle,
   meta,
   accentColor,
+  compact = false,
   onPress,
   rightElement,
   children,
@@ -48,21 +51,34 @@ export function ListRow({
 
       <View
         style={[
-          styles.inner,
-          { paddingLeft: accentColor ? 20 : 16 },
+          compact ? styles.innerCompact : styles.inner,
+          { paddingLeft: accentColor ? (compact ? 14 : 20) : compact ? 12 : 16 },
         ]}
       >
         <View style={styles.body}>
-          <Text style={[styles.title, { color: text }]} numberOfLines={2}>
+          <Text
+            style={[compact ? styles.titleCompact : styles.title, { color: text }]}
+            numberOfLines={2}
+          >
             {title}
           </Text>
           {subtitle ? (
-            <Text style={[styles.subtitle, { color: muted }]} numberOfLines={2}>
+            <Text
+              style={[
+                compact ? styles.subtitleCompact : styles.subtitle,
+                { color: muted },
+              ]}
+              numberOfLines={2}
+            >
               {subtitle}
             </Text>
           ) : null}
           {meta ? (
-            <Text style={[styles.meta, { color: muted }]}>{meta}</Text>
+            <Text
+              style={[compact ? styles.metaCompact : styles.meta, { color: muted }]}
+            >
+              {meta}
+            </Text>
           ) : null}
           {children}
         </View>
@@ -92,7 +108,7 @@ export function ListRow({
 const styles = StyleSheet.create({
   row: {
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: 12,
     overflow: "hidden",
   },
   accent: {
@@ -105,9 +121,16 @@ const styles = StyleSheet.create({
   inner: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 12,
+    paddingVertical: 14,
     paddingRight: 16,
     gap: 12,
+  },
+  innerCompact: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 10,
+    paddingRight: 12,
+    gap: 8,
   },
   body: {
     flex: 1,
@@ -116,12 +139,26 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "600",
   },
+  titleCompact: {
+    fontSize: 15,
+    fontWeight: "600",
+  },
   subtitle: {
-    fontSize: 12,
+    fontSize: 13,
     marginTop: 2,
+  },
+  subtitleCompact: {
+    fontSize: 12,
+    marginTop: 1,
+    lineHeight: 16,
   },
   meta: {
     fontSize: 12,
     marginTop: 4,
+  },
+  metaCompact: {
+    fontSize: 11,
+    marginTop: 1,
+    lineHeight: 14,
   },
 });

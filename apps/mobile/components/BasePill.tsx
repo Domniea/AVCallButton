@@ -16,6 +16,8 @@ type LegacyVariant = "blue";
 export interface BasePillProps {
   label: string;
   variant?: BasePillVariant | LegacyVariant;
+  /** Slightly larger tap target without looking bulky. */
+  size?: "sm" | "md";
 }
 
 const pillVariants: Record<
@@ -50,17 +52,22 @@ const pillVariants: Record<
   },
 };
 
-export function BasePill({ label, variant = "default" }: BasePillProps) {
+export function BasePill({
+  label,
+  variant = "default",
+  size = "sm",
+}: BasePillProps) {
   const resolvedVariant = variant === "blue" ? "primary" : variant;
   const tokens = pillVariants[resolvedVariant];
   const outlineBorder = useTokenColor("cardBorder", "cardBorderDark");
   const bg = useTokenColor(tokens.bg[0], tokens.bg[1]);
   const fg = useTokenColor(tokens.fg[0], tokens.fg[1]);
+  const md = size === "md";
 
   return (
     <View
       style={[
-        styles.pill,
+        md ? styles.pillMd : styles.pill,
         {
           backgroundColor: bg,
           borderWidth: tokens.border ? 1 : 0,
@@ -68,7 +75,9 @@ export function BasePill({ label, variant = "default" }: BasePillProps) {
         },
       ]}
     >
-      <Text style={[styles.label, { color: fg }]}>{label}</Text>
+      <Text style={[md ? styles.labelMd : styles.label, { color: fg }]}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -76,12 +85,25 @@ export function BasePill({ label, variant = "default" }: BasePillProps) {
 const styles = StyleSheet.create({
   pill: {
     borderRadius: 9999,
-    paddingHorizontal: 10,
-    paddingVertical: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     alignSelf: "flex-start",
   },
+  pillMd: {
+    borderRadius: 9999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    minHeight: 28,
+    alignSelf: "flex-start",
+    justifyContent: "center",
+  },
   label: {
-    fontSize: 10,
+    fontSize: 11,
+    fontWeight: "600",
+    textTransform: "capitalize",
+  },
+  labelMd: {
+    fontSize: 12,
     fontWeight: "600",
     textTransform: "capitalize",
   },

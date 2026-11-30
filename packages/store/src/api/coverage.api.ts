@@ -1,4 +1,5 @@
 import { getApiClient } from "./client";
+import { withRetry } from "./retry";
 
 export type CoverageMembership = {
   id: string;
@@ -41,11 +42,13 @@ export async function fetchRoomCoverage(
   roomId: string,
 ): Promise<{ coverage: RoomCoverage[] }> {
   const api = getApiClient();
-  const res = await api.get<{ coverage: RoomCoverage[] }>(
-    `/events/${eventId}/rooms/${roomId}/coverage`,
-    { headers: { Authorization: `Bearer ${token}` } },
-  );
-  return res.data;
+  return withRetry(async () => {
+    const res = await api.get<{ coverage: RoomCoverage[] }>(
+      `/events/${eventId}/rooms/${roomId}/coverage`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    return res.data;
+  });
 }
 
 export async function assignRoomCoverage(
@@ -69,11 +72,13 @@ export async function fetchZoneCoverage(
   zoneId: string,
 ): Promise<{ coverage: ZoneCoverage[] }> {
   const api = getApiClient();
-  const res = await api.get<{ coverage: ZoneCoverage[] }>(
-    `/events/${eventId}/zones/${zoneId}/coverage`,
-    { headers: { Authorization: `Bearer ${token}` } },
-  );
-  return res.data;
+  return withRetry(async () => {
+    const res = await api.get<{ coverage: ZoneCoverage[] }>(
+      `/events/${eventId}/zones/${zoneId}/coverage`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    return res.data;
+  });
 }
 
 export async function assignZoneCoverage(

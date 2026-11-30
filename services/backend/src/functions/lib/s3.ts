@@ -28,6 +28,8 @@ const s3 = new S3Client({});
 
 export const UPLOAD_URL_EXPIRES_IN_SECONDS = 5 * 60;
 export const DOWNLOAD_URL_EXPIRES_IN_SECONDS = 5 * 60;
+/** Avatars shown in chat/settings — longer so list screens stay valid. */
+export const AVATAR_URL_EXPIRES_IN_SECONDS = 60 * 60;
 
 export function bucketNameForEnum(bucket: "UPLOADS" | "GENERATED"): string {
   return bucket === "UPLOADS" ? uploadsBucketName() : generatedBucketName();
@@ -54,6 +56,7 @@ export async function presignGetObject(params: {
   key: string;
   contentType: string;
   filename: string;
+  expiresIn?: number;
 }): Promise<string> {
   const safeName = params.filename.replace(/[^\w.\- ()[\]]+/g, "_").slice(0, 180);
   return getSignedUrl(
@@ -64,7 +67,9 @@ export async function presignGetObject(params: {
       ResponseContentType: params.contentType,
       ResponseContentDisposition: `inline; filename="${safeName}"`,
     }),
-    { expiresIn: DOWNLOAD_URL_EXPIRES_IN_SECONDS },
+    {
+      expiresIn: params.expiresIn ?? DOWNLOAD_URL_EXPIRES_IN_SECONDS,
+    },
   );
 }
 

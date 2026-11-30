@@ -1,7 +1,15 @@
 import type { ChatMessage } from "@av/store";
 
-/** Must match backend `CHAT_MESSAGE_CREATED_EVENT`. */
+/** Must match backend chat Ably event names. */
 export const CHAT_MESSAGE_CREATED_EVENT = "message.created";
+export const CHAT_MESSAGE_UPDATED_EVENT = "message.updated";
+export const CHAT_MESSAGE_DELETED_EVENT = "message.deleted";
+
+export const CHAT_THREAD_MESSAGE_EVENTS = [
+  CHAT_MESSAGE_CREATED_EVENT,
+  CHAT_MESSAGE_UPDATED_EVENT,
+  CHAT_MESSAGE_DELETED_EVENT,
+] as const;
 
 export function chatThreadChannelName(threadId: string): string {
   return `thread:${threadId}`;
@@ -35,6 +43,8 @@ export function parseAblyMessageData(data: unknown): ChatMessage | null {
 export function normalizeAblyChatMessage(message: ChatMessage): ChatMessage {
   return {
     ...message,
+    senderDisplayName: message.senderDisplayName ?? null,
+    senderAvatarUrl: message.senderAvatarUrl ?? null,
     editedAt: message.editedAt ?? null,
     deletedAt: message.deletedAt ?? null,
   };

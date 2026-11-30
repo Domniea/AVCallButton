@@ -6,6 +6,10 @@ export type ChatMessage = {
   id: string;
   threadId: string;
   senderId: string;
+  /** Short label stamped at send — e.g. "Sevro B." */
+  senderDisplayName: string | null;
+  /** Fresh presigned URL when the sender has a profile photo. */
+  senderAvatarUrl?: string | null;
   body: string;
   createdAt: string;
   editedAt: string | null;
@@ -114,6 +118,34 @@ export async function createThreadMessage(
   return res.data;
 }
 
+export async function updateThreadMessage(
+  token: string,
+  threadId: string,
+  messageId: string,
+  body: string,
+): Promise<{ message: ChatMessage }> {
+  const api = getApiClient();
+  const res = await api.patch<{ message: ChatMessage }>(
+    `/chat/threads/${threadId}/messages/${messageId}`,
+    { body },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return res.data;
+}
+
+export async function deleteThreadMessage(
+  token: string,
+  threadId: string,
+  messageId: string,
+): Promise<{ message: ChatMessage }> {
+  const api = getApiClient();
+  const res = await api.delete<{ message: ChatMessage }>(
+    `/chat/threads/${threadId}/messages/${messageId}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return res.data;
+}
+
 export async function markThreadRead(
   token: string,
   threadId: string,
@@ -123,6 +155,25 @@ export async function markThreadRead(
   const res = await api.post<MarkThreadReadResponse>(
     `/chat/threads/${threadId}/read`,
     { messageId },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return res.data;
+}
+
+export type HideDmThreadResponse = {
+  threadId: string;
+  hidden: boolean;
+};
+
+/** Hide a DM from the caller's inbox (history kept; resurfaces on new message). */
+export async function hideDmThread(
+  token: string,
+  threadId: string,
+): Promise<HideDmThreadResponse> {
+  const api = getApiClient();
+  const res = await api.post<HideDmThreadResponse>(
+    `/chat/threads/${threadId}/hide`,
+    {},
     { headers: { Authorization: `Bearer ${token}` } },
   );
   return res.data;
@@ -153,6 +204,8 @@ export type FetchAblyTokenInput = {
   eventId: string;
   /** If set, token is limited to this thread (must be an ACTIVE member). */
   threadId?: string;
+  /** Roster-scoped `event:{eventId}` channel for alert-board invalidation. */
+  purpose?: "chat" | "alert-board";
 };
 
 export type FetchAblyTokenResponse = {

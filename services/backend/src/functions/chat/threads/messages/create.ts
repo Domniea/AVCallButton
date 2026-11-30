@@ -7,9 +7,15 @@ import {
   parseMessageBody,
 } from "../../../lib/chat/messages";
 import { notifyChatMessageCreated } from "../../../lib/chat/notify";
+import { normalizeEmail } from "../../../lib/email";
 import { chatMessageToApi } from "../../../lib/mappers/chat";
 import { prisma } from "../../../lib/prisma";
 import { badRequest, forbidden, serverError } from "../../../lib/responses";
+import {
+  getUserProfile,
+  presignAvatarUrl,
+  resolveSenderDisplayName,
+} from "../../../lib/userProfile";
 
 export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
   event,
@@ -17,6 +23,7 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
   try {
     const claims = event.requestContext.authorizer.jwt.claims;
     const userId = claims.sub as string;
+    const email = normalizeEmail(claims.email);
 
     const threadId = event.pathParameters?.threadId;
     if (!threadId) return badRequest("Missing threadId");
@@ -39,15 +46,24 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
 
     await assertThreadMember(userId, threadId);
 
+    const senderDisplayName = await resolveSenderDisplayName(prisma, {
+      userId,
+      email,
+    });
+
     const message = await prisma.$transaction((tx) =>
       createThreadMessage(tx, {
         threadId,
         senderId: userId,
+        senderDisplayName,
         body,
       }),
     );
 
-    const apiMessage = chatMessageToApi(message);
+    const senderProfile = await getUserProfile(prisma, userId);
+    const apiMessage = chatMessageToApi(message, {
+      senderAvatarUrl: await presignAvatarUrl(senderProfile),
+    });
     await publishChatMessageCreated({
       threadId,
       message: apiMessage,

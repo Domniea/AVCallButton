@@ -17,6 +17,16 @@ export function canDeleteEvent(userRoleRank: number): boolean {
   return hasPermissionForRank(userRoleRank, "event:delete");
 }
 
+/** Lead+ may edit event details while status is still DRAFT (Setup). */
+export function canEditEventDetails(
+  userRoleRank: number,
+  eventStatus: string | null | undefined,
+): boolean {
+  if (!eventStatus) return false;
+  if (eventStatus.toUpperCase() !== "DRAFT") return false;
+  return hasPermissionForRank(userRoleRank, "event:update");
+}
+
 export { canViewRoster };
 
 export function resolveViewMode(

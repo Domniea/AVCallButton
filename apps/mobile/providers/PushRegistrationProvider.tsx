@@ -2,7 +2,7 @@ import { ReactNode, useEffect } from "react";
 import { useSelector } from "react-redux";
 import { fetchAuthSession } from "aws-amplify/auth";
 import type { RootState } from "@av/store";
-import { subscribeChatNotificationResponses } from "../src/push/chatNotificationRouting";
+import { subscribeNotificationResponses } from "../src/push/notificationRouting";
 import { registerForPushNotifications } from "../src/push/registerForPushNotifications";
 
 export function PushRegistrationProvider({ children }: { children: ReactNode }) {
@@ -33,7 +33,7 @@ export function PushRegistrationProvider({ children }: { children: ReactNode }) 
 
   useEffect(() => {
     if (status !== "authenticated") return;
-    return subscribeChatNotificationResponses();
+    return subscribeNotificationResponses();
   }, [status]);
 
   return <>{children}</>;

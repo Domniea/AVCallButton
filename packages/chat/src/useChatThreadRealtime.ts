@@ -5,11 +5,12 @@ import type { ChatMessage } from "@av/store";
 import { fetchAblyToken } from "@av/store";
 
 import {
-  CHAT_MESSAGE_CREATED_EVENT,
+  CHAT_THREAD_MESSAGE_EVENTS,
   chatThreadChannelName,
   normalizeAblyChatMessage,
   parseAblyMessageData,
 } from "./chatAbly";
+import { subscribeAblyChannel } from "./subscribeAblyChannel";
 import { scheduleAblyTeardown } from "./teardownAbly";
 import type { GetIdToken } from "./types";
 
@@ -18,7 +19,7 @@ type UseChatThreadRealtimeParams = {
   eventId: string | null;
   enabled: boolean;
   getIdToken: GetIdToken;
-  /** Called when Ably delivers a new message for this thread. */
+  /** Called when Ably delivers create/update/delete for this thread. */
   onRealtimeMessage: (message: ChatMessage) => void;
 };
 
@@ -51,7 +52,11 @@ export function useChatThreadRealtime({
     const queueTeardown = (client: Ably.Realtime | null) => {
       if (!client) return;
       cancelTeardown?.();
-      cancelTeardown = scheduleAblyTeardown(client, [channelName], CHAT_MESSAGE_CREATED_EVENT);
+      cancelTeardown = scheduleAblyTeardown(
+        client,
+        [channelName],
+        CHAT_THREAD_MESSAGE_EVENTS,
+      );
     };
 
     const onMessage = (message: Ably.Message) => {
@@ -64,9 +69,20 @@ export function useChatThreadRealtime({
     const subscribeWhenReady = (client: Ably.Realtime) => {
       const start = () => {
         if (closed) return;
-        client.channels
-          .get(channelName)
-          .subscribe(CHAT_MESSAGE_CREATED_EVENT, onMessage);
+        void (async () => {
+          try {
+            await subscribeAblyChannel(
+              client,
+              channelName,
+              CHAT_THREAD_MESSAGE_EVENTS,
+              onMessage,
+            );
+          } catch (err) {
+            if (!closed) {
+              console.error("Failed to subscribe Ably thread channel:", err);
+            }
+          }
+        })();
       };
 
       if (client.connection.state === "connected") {

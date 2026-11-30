@@ -16,6 +16,7 @@ import { ScreenLayout } from "../../../components/ScreenLayout";
 import { useThemeColors } from "../../../hooks/useThemeColors";
 import { useViewMode } from "../../hooks/useViewMode";
 import { resolveViewMode } from "../../lib/viewMode";
+import { getReopenLastEvent } from "../../lib/appPreferences";
 import { clearLastSession, getLastSession } from "../../lib/lastSession";
 import { workspaceDisplayName } from "../../lib/workspaceDisplayName";
 import { navigateToEventHome } from "../../navigation/navigateToWorkspaceSelector";
@@ -51,17 +52,24 @@ export default function WorkspaceSelector() {
     didBootstrap.current = true;
 
     void (async () => {
-      const inviteToken = await AsyncStorage.getItem("inviteToken");
-      if (inviteToken) {
-        navigation.navigate("invite", { token: inviteToken });
-        return;
+      try {
+        const inviteToken = await AsyncStorage.getItem("inviteToken");
+        if (inviteToken) {
+          navigation.navigate("invite", { token: inviteToken });
+          return;
+        }
+
+        const reopen = await getReopenLastEvent();
+        if (!reopen) return;
+
+        const session = await getLastSession();
+        if (!session) return;
+
+        dispatch(setActiveWorkspace(session.workspaceId));
+        navigateToEventHome(navigation, session.workspaceId, session.eventId);
+      } catch (err) {
+        console.error("Workspace bootstrap failed:", err);
       }
-
-      const session = await getLastSession();
-      if (!session) return;
-
-      dispatch(setActiveWorkspace(session.workspaceId));
-      navigateToEventHome(navigation, session.workspaceId, session.eventId);
     })();
   }, [navigation, dispatch]);
 
@@ -91,7 +99,11 @@ export default function WorkspaceSelector() {
   }
 
   return (
-    <ScreenLayout subtitle={subtitleParts.join(" · ") || undefined}>
+    <ScreenLayout
+      title="Workspaces"
+      subtitle={subtitleParts.join(" · ") || undefined}
+      showMenu={false}
+    >
       <HStack space={2} flexWrap="wrap">
         <BaseButton
           title="Settings"

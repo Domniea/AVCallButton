@@ -94,28 +94,64 @@ export type ChatMessageAblyPayload = {
   id: string;
   threadId: string;
   senderId: string;
+  senderDisplayName: string | null;
+  senderAvatarUrl?: string | null;
   body: string;
   createdAt: string;
   editedAt: string | null;
   deletedAt: string | null;
 };
 
-/** Event name clients subscribe to on `thread:{id}` channels. */
+/** Event names clients subscribe to on `thread:{id}` channels. */
 export const CHAT_MESSAGE_CREATED_EVENT = "message.created";
+export const CHAT_MESSAGE_UPDATED_EVENT = "message.updated";
+export const CHAT_MESSAGE_DELETED_EVENT = "message.deleted";
 
-/**
- * Publish a new message on `thread:{id}`. Never throws — Postgres is truth.
- */
-export async function publishChatMessageCreated(params: {
+async function publishChatMessageEvent(params: {
   threadId: string;
+  eventName: string;
   message: ChatMessageAblyPayload;
 }): Promise<void> {
   try {
     const rest = getAblyRest();
     await rest.channels
       .get(chatThreadChannelName(params.threadId))
-      .publish(CHAT_MESSAGE_CREATED_EVENT, params.message);
+      .publish(params.eventName, params.message);
   } catch (error) {
-    console.error("Failed to publish chat message to Ably:", error);
+    console.error(`Failed to publish ${params.eventName} to Ably:`, error);
   }
+}
+
+/** Publish a new message on `thread:{id}`. Never throws — Postgres is truth. */
+export async function publishChatMessageCreated(params: {
+  threadId: string;
+  message: ChatMessageAblyPayload;
+}): Promise<void> {
+  await publishChatMessageEvent({
+    threadId: params.threadId,
+    eventName: CHAT_MESSAGE_CREATED_EVENT,
+    message: params.message,
+  });
+}
+
+export async function publishChatMessageUpdated(params: {
+  threadId: string;
+  message: ChatMessageAblyPayload;
+}): Promise<void> {
+  await publishChatMessageEvent({
+    threadId: params.threadId,
+    eventName: CHAT_MESSAGE_UPDATED_EVENT,
+    message: params.message,
+  });
+}
+
+export async function publishChatMessageDeleted(params: {
+  threadId: string;
+  message: ChatMessageAblyPayload;
+}): Promise<void> {
+  await publishChatMessageEvent({
+    threadId: params.threadId,
+    eventName: CHAT_MESSAGE_DELETED_EVENT,
+    message: params.message,
+  });
 }

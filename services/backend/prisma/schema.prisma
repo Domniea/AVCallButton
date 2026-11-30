@@ -216,6 +216,10 @@ model EventAssignment {
   assignedBy      String
   createdAt       DateTime @default(now())
 
+  /// When set and in the future, suppress guest-alert pushes received only as lead.
+  /// Coverage (room/zone) and Need backup pushes are never suppressed by this.
+  leadAlertMuteUntil DateTime?
+
   event         Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
   membership    Membership    @relation(fields: [membershipId], references: [id], onDelete: Cascade)
   workspaceRole WorkspaceRole @relation(fields: [workspaceRoleId], references: [uuid], onDelete: Restrict)
@@ -323,6 +327,10 @@ model Alert {
   resolvedAt     DateTime?
   resolvedBy     String?
 
+  /// Crew requested backup (peers + leads notified). Independent of ack/claim.
+  backupRequestedAt DateTime?
+  backupRequestedBy String?
+
   /// Future-ready nullable hooks (unused in MVP).
   requestTypeId      String?
   requesterType      String?
@@ -395,6 +403,8 @@ model ChatThreadMember {
   status            MembershipStatus @default(ACTIVE)
   lastReadMessageId String?
   mutedUntil        DateTime?
+  /// Per-user inbox hide (DMs). Null = visible. Cleared on reopen or new message.
+  hiddenAt          DateTime?
   joinedAt          DateTime         @default(now())
 
   thread          ChatThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
@@ -407,19 +417,35 @@ model ChatThreadMember {
 }
 
 model ChatMessage {
-  id        String    @id @default(uuid())
-  threadId  String
-  senderId  String
-  body      String
-  createdAt DateTime  @default(now())
-  editedAt  DateTime?
-  deletedAt DateTime?
+  id                 String    @id @default(uuid())
+  threadId           String
+  senderId           String
+  /// Snapshot at send time — "Sevro B." style label for group chat.
+  senderDisplayName  String?
+  body               String
+  createdAt          DateTime  @default(now())
+  editedAt           DateTime?
+  deletedAt          DateTime?
 
   thread        ChatThread         @relation(fields: [threadId], references: [id], onDelete: Cascade)
   readByMembers ChatThreadMember[] @relation("MemberLastRead")
 
   @@index([threadId, createdAt])
   @@index([senderId])
+}
+
+/// App-owned profile for a Cognito user (display name, avatar, etc.).
+model UserProfile {
+  userId            String   @id
+  displayName       String
+  /// S3 object key in the uploads bucket (`avatars/{userId}/…`).
+  avatarKey         String?
+  avatarContentType String?
+  /// Global push switches (defaults on). Lead mute remains event-scoped.
+  alertPushEnabled  Boolean  @default(true)
+  chatPushEnabled   Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 }
 
 /// Metadata for an S3 object. Bytes live in S3; this row is what the app lists/authz against.

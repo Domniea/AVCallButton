@@ -5,6 +5,13 @@ export function badRequest(message: string) {
   };
 }
 
+export function unauthorized(message: string) {
+  return {
+    statusCode: 401,
+    body: JSON.stringify({ error: message }),
+  };
+}
+
 export function forbidden(message: string) {
   return {
     statusCode: 403,
@@ -19,6 +26,13 @@ export function notFound(message: string) {
   };
 }
 
+export function conflict(message: string) {
+  return {
+    statusCode: 409,
+    body: JSON.stringify({ error: message }),
+  };
+}
+
 export function serverError(message: string) {
   return {
     statusCode: 500,
@@ -29,6 +43,13 @@ export function serverError(message: string) {
 export function tooManyRequests(message: string) {
   return {
     statusCode: 429,
+    body: JSON.stringify({ error: message }),
+  };
+}
+
+export function methodNotAllowed(message: string) {
+  return {
+    statusCode: 405,
     body: JSON.stringify({ error: message }),
   };
 }

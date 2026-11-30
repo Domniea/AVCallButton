@@ -1,7 +1,12 @@
 import type { APIGatewayProxyHandlerV2 } from "aws-lambda";
 import type { AlertPriority as AlertPriorityType } from "@prisma/client";
 
+import { publishAlertBoardInvalidated } from "../../lib/alerts/ably";
 import { createRoomAlert } from "../../lib/alerts/createRoomAlert";
+import {
+  filterLeadMutedRecipients,
+  getLeadAlertMutedUserIds,
+} from "../../lib/alerts/leadAlertMute";
 import { isEventAcceptingCalls } from "../../lib/events/eventCallStatus";
 import { prisma } from "../../lib/prisma";
 import { AlertPriority } from "../../lib/prismaClient";
@@ -18,6 +23,10 @@ import {
 const RATE_LIMIT_MAX = 3;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const MESSAGE_MAX_LENGTH = 500;
+
+/** Public QR paths — stored on Alert.requesterType for metrics / crew copy. */
+const REQUESTER_TYPES = ["PRESENTER", "ATTENDEE"] as const;
+type RequesterType = (typeof REQUESTER_TYPES)[number];
 
 function parseMessage(value: unknown): string | null {
   if (value === undefined || value === null || value === "") return null;
@@ -38,6 +47,17 @@ function parsePriority(value: unknown): AlertPriorityType | null {
   if (normalized === AlertPriority.HIGH) return AlertPriority.HIGH;
   if (normalized === AlertPriority.MEDIUM) return AlertPriority.MEDIUM;
   return null;
+}
+
+/** Optional; omit/null keeps legacy rows unlabeled. */
+function parseRequesterType(value: unknown): RequesterType | null | undefined {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string") return undefined;
+  const normalized = value.trim().toUpperCase();
+  if ((REQUESTER_TYPES as readonly string[]).includes(normalized)) {
+    return normalized as RequesterType;
+  }
+  return undefined;
 }
 
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
@@ -67,6 +87,11 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
       return badRequest("Invalid priority");
     }
 
+    const requesterType = parseRequesterType(body.requesterType);
+    if (requesterType === undefined) {
+      return badRequest("Invalid requesterType");
+    }
+
     const room = await prisma.eventRoom.findUnique({
       where: { callToken },
       select: {
@@ -74,7 +99,9 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         name: true,
         eventId: true,
         zoneId: true,
-        event: { select: { status: true, endTime: true } },
+        event: {
+          select: { status: true, endTime: true, workspaceId: true },
+        },
       },
     });
 
@@ -96,6 +123,15 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
       roomId: room.id,
       priority,
       message,
+      requesterType,
+    });
+
+    await publishAlertBoardInvalidated({
+      eventId: room.eventId,
+      roomId: room.id,
+      alertId: alert.id,
+      action: "created",
+      updatedAt: new Date().toISOString(),
     });
 
     const recipients = await resolveAlertRecipients({
@@ -103,20 +139,38 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
       roomId: room.id,
       zoneId: room.zoneId,
     });
+    const mutedLeadIds = await getLeadAlertMutedUserIds(room.eventId);
+    const notifyRecipients = filterLeadMutedRecipients(
+      recipients,
+      mutedLeadIds,
+    );
 
-    const userIds = [...new Set(recipients.map((recipient) => recipient.userId))];
+    const userIds = [
+      ...new Set(notifyRecipients.map((recipient) => recipient.userId)),
+    ];
     const priorityLabel = priority === AlertPriority.HIGH ? "Urgent help" : "Help when available";
+    const whoLabel =
+      requesterType === "PRESENTER"
+        ? "Speaker/staff"
+        : requesterType === "ATTENDEE"
+          ? "Attendee"
+          : "Guest";
     try {
       await notifyUsers({
         userIds,
         notification: {
           title: `${priorityLabel} — ${room.name}`,
-          body: message ?? "A guest requested help",
+          body: message
+            ? `${whoLabel}: ${message}`
+            : `${whoLabel} requested help`,
           data: {
+            type: "alert",
             alertId: alert.id,
             eventId: room.eventId,
             roomId: room.id,
+            workspaceId: room.event.workspaceId,
             priority,
+            url: `/workspace/${room.event.workspaceId}/event/${room.eventId}/room/${room.id}`,
           },
         },
       });
@@ -129,7 +183,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
       body: JSON.stringify({
         alertId: alert.id,
         priority: alert.priority,
-        notifiedCount: recipients.length,
+        notifiedCount: notifyRecipients.length,
         room: {
           currentPriority: projection.currentPriority,
           currentAlertId: projection.currentAlertId,

@@ -5,6 +5,7 @@ import {
   createEventThunk,
   deleteEventThunk,
   fetchEventsThunk,
+  updateEventThunk,
 } from "./events.thunks";
 import type { EventSummary } from "../api/events.api";
 
@@ -15,6 +16,8 @@ type EventsState = {
   events: EventSummary[];
   fetchStatus: EventsFetchStatus;
   fetchError: string | null;
+  /** Drop stale responses when switching workspaces quickly. */
+  fetchRequestId: string | null;
 };
 
 const initialState: EventsState = {
@@ -22,6 +25,7 @@ const initialState: EventsState = {
   events: [],
   fetchStatus: "idle",
   fetchError: null,
+  fetchRequestId: null,
 };
 
 const eventsSlice = createSlice({
@@ -33,6 +37,7 @@ const eventsSlice = createSlice({
       state.events = [];
       state.fetchStatus = "idle";
       state.fetchError = null;
+      state.fetchRequestId = null;
     },
   },
   extraReducers: (builder) => {
@@ -42,14 +47,17 @@ const eventsSlice = createSlice({
         state.fetchStatus = "loading";
         state.fetchError = null;
         state.events = [];
+        state.fetchRequestId = action.meta.requestId;
       })
       .addCase(fetchEventsThunk.fulfilled, (state, action) => {
+        if (state.fetchRequestId !== action.meta.requestId) return;
         state.workspaceId = action.payload.workspaceId;
         state.events = action.payload.events;
         state.fetchStatus = "succeeded";
         state.fetchError = null;
       })
       .addCase(fetchEventsThunk.rejected, (state, action) => {
+        if (state.fetchRequestId !== action.meta.requestId) return;
         state.fetchStatus = "failed";
         state.fetchError = action.payload ?? "Could not load events";
         state.events = [];
@@ -61,6 +69,13 @@ const eventsSlice = createSlice({
           state.fetchStatus = "succeeded";
           state.fetchError = null;
         }
+      })
+      .addCase(updateEventThunk.fulfilled, (state, action) => {
+        const { workspaceId, event } = action.payload;
+        if (state.workspaceId !== workspaceId) return;
+        state.events = state.events.map((row) =>
+          row.id === event.id ? { ...row, ...event } : row,
+        );
       })
       .addCase(deleteEventThunk.fulfilled, (state, action) => {
         const { workspaceId, eventId } = action.payload;

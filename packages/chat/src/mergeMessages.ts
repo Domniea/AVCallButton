@@ -9,11 +9,14 @@ export function mergeMessagesById(
   const map = new Map<string, ChatMessage>();
   const ordered =
     mode === "prepend" ? [...incoming, ...existing] : [...existing, ...incoming];
+  // Later entries win so edit/delete payloads overwrite the prior body.
   for (const msg of ordered) {
-    if (!map.has(msg.id)) map.set(msg.id, msg);
+    map.set(msg.id, msg);
   }
-  return Array.from(map.values()).sort(
-    (a, b) =>
-      new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-  );
+  return Array.from(map.values())
+    .filter((msg) => !msg.deletedAt)
+    .sort(
+      (a, b) =>
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+    );
 }

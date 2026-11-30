@@ -10,6 +10,7 @@ import {
   fetchCallMeta,
   type CallMeta,
   type HelpAlertPriority,
+  type HelpAlertRequesterType,
 } from "@av/store";
 import { RHFInput } from "@av/forms/src/controllers/RHFInput";
 import { useAppForm } from "@av/forms/src/useAppForm";
@@ -17,6 +18,7 @@ import {
   GUEST_HELP_MESSAGE_MAX_LENGTH,
   guestHelpRequestSchema,
   type GuestHelpPriority,
+  type GuestHelpRequesterType,
   type GuestHelpRequestSchema,
 } from "@av/forms/src/schemas/public/guestHelpRequestSchema";
 
@@ -54,6 +56,10 @@ function confirmCopy(priority: HelpAlertPriority): {
   };
 }
 
+function requesterLabel(requesterType: HelpAlertRequesterType): string {
+  return requesterType === "PRESENTER" ? "Speaker / staff" : "Attendee";
+}
+
 export default function GuestCallPage() {
   const params = useParams<{ callToken: string }>();
   const callToken = params.callToken?.trim() ?? "";
@@ -65,6 +71,13 @@ export default function GuestCallPage() {
   const [sentPriority, setSentPriority] = useState<HelpAlertPriority | null>(
     null,
   );
+  const [requesterType, setRequesterType] =
+    useState<HelpAlertRequesterType | null>(null);
+
+  const resetFlow = () => {
+    setSentPriority(null);
+    setRequesterType(null);
+  };
 
   useEffect(() => {
     if (!callToken) {
@@ -127,7 +140,13 @@ export default function GuestCallPage() {
   return (
     <PageShell>
       <VStack align="stretch" gap={6} flex={1} w="full">
-        <LocationHero meta={meta} />
+        <LocationHero
+          meta={meta}
+          requesterType={sentPriority ? null : requesterType}
+          choosingRole={
+            meta.acceptingCalls && !sentPriority && requesterType == null
+          }
+        />
 
         {!meta.acceptingCalls ? (
           <NoticePanel tone="warning">
@@ -164,13 +183,17 @@ export default function GuestCallPage() {
               variety="secondary"
               btnHeight="52px"
               title="Send another request"
-              onClick={() => setSentPriority(null)}
+              onClick={resetFlow}
             />
           </VStack>
+        ) : !requesterType ? (
+          <RequesterChooser onChoose={setRequesterType} />
         ) : (
           <GuestHelpForm
-            key="guest-help-form"
+            key={`guest-help-${requesterType}`}
             callToken={callToken}
+            requesterType={requesterType}
+            onBack={() => setRequesterType(null)}
             onSent={(priority) => setSentPriority(priority)}
           />
         )}
@@ -179,11 +202,63 @@ export default function GuestCallPage() {
   );
 }
 
+function RequesterChooser({
+  onChoose,
+}: {
+  onChoose: (requesterType: GuestHelpRequesterType) => void;
+}) {
+  return (
+    <VStack align="stretch" gap={4}>
+      <Text fontSize="md" color="gray.500" lineHeight="tall">
+        Who is requesting help? This helps staff prioritize and improves
+        end-of-show reporting.
+      </Text>
+
+      <VStack align="stretch" gap={3}>
+        <BaseButton
+          type="button"
+          btnHeight="64px"
+          onClick={() => onChoose("PRESENTER")}
+        >
+          <VStack gap={0}>
+            <Text fontSize={{ base: "xl", md: "lg" }} fontWeight="bold">
+              Speaker / staff
+            </Text>
+            <Text fontSize="sm" opacity={0.85}>
+              Presenting or working this room
+            </Text>
+          </VStack>
+        </BaseButton>
+
+        <BaseButton
+          type="button"
+          variety="secondary"
+          btnHeight="64px"
+          onClick={() => onChoose("ATTENDEE")}
+        >
+          <VStack gap={0}>
+            <Text fontSize={{ base: "xl", md: "lg" }} fontWeight="bold">
+              Attendee
+            </Text>
+            <Text fontSize="sm" opacity={0.8}>
+              Watching or visiting this room
+            </Text>
+          </VStack>
+        </BaseButton>
+      </VStack>
+    </VStack>
+  );
+}
+
 function GuestHelpForm({
   callToken,
+  requesterType,
+  onBack,
   onSent,
 }: {
   callToken: string;
+  requesterType: HelpAlertRequesterType;
+  onBack: () => void;
   onSent: (priority: GuestHelpPriority) => void;
 }) {
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -208,6 +283,7 @@ function GuestHelpForm({
         await createHelpAlert(callToken, {
           message: values.message.trim() || undefined,
           priority,
+          requesterType,
         });
         onSent(priority);
       } catch (error) {
@@ -220,6 +296,24 @@ function GuestHelpForm({
   return (
     <Box as="form" w="full" onSubmit={(e) => e.preventDefault()}>
       <VStack align="stretch" gap={4}>
+        <HStack justify="space-between" align="center" flexWrap="wrap" gap={2}>
+          <Text fontSize="sm" color="gray.500">
+            Requesting as{" "}
+            <Text as="span" fontWeight="semibold" color="text">
+              {requesterLabel(requesterType)}
+            </Text>
+          </Text>
+          <BaseButton
+            type="button"
+            variety="tertiary"
+            btnHeight="36px"
+            btnWidth="auto"
+            title="Change"
+            disabled={isSubmitting}
+            onClick={onBack}
+          />
+        </HStack>
+
         <Text fontSize="md" color="gray.500" lineHeight="tall">
           Choose how soon you need help. Add an optional message if it helps
           staff know what to bring.
@@ -300,8 +394,23 @@ function GuestHelpForm({
   );
 }
 
-function LocationHero({ meta }: { meta: CallMeta }) {
+function LocationHero({
+  meta,
+  requesterType,
+  choosingRole,
+}: {
+  meta: CallMeta;
+  requesterType: HelpAlertRequesterType | null;
+  choosingRole: boolean;
+}) {
   const contextLine = [meta.zone?.name, meta.event.name].filter(Boolean).join(" · ");
+  const headline = choosingRole
+    ? "Who needs help?"
+    : requesterType === "PRESENTER"
+      ? "Speaker / staff help"
+      : requesterType === "ATTENDEE"
+        ? "Request help"
+        : "Need help?";
 
   return (
     <VStack align="stretch" gap={3} pt={{ base: 2, md: 0 }}>
@@ -335,7 +444,7 @@ function LocationHero({ meta }: { meta: CallMeta }) {
         lineHeight="shorter"
         pt={2}
       >
-        Need AV help?
+        {headline}
       </Text>
     </VStack>
   );

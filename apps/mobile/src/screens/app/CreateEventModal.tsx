@@ -4,10 +4,11 @@ import {
   Pressable as RNPressable,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
-import { Box, Text, VStack, useColorModeValue } from "../../../components/ui/layout";
+import { Text, VStack } from "../../../components/ui/layout";
 import { useDispatch } from "react-redux";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -17,6 +18,8 @@ import { createEventThunk, fetchWorkspacesThunk } from "@av/store";
 
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseInput } from "../../../components/BaseInput";
+import { DateTimeField } from "../../../components/DateTimeField";
+import { useThemeColors } from "../../../hooks/useThemeColors";
 import type { MainStackParamList } from "../../navigation/types";
 import { navigateToEventHome } from "../../navigation/navigateToWorkspaceSelector";
 
@@ -42,17 +45,20 @@ export default function CreateEventModal({
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
   const [venue, setVenue] = useState("");
+  const [startTime, setStartTime] = useState<Date | null>(null);
+  const [endTime, setEndTime] = useState<Date | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const surface = useColorModeValue("surface", "surfaceDark");
-  const textColor = useColorModeValue("text", "textDark");
+  const { surface, text: textColor } = useThemeColors();
 
   useEffect(() => {
     if (!isOpen) {
       setName("");
       setLocation("");
       setVenue("");
+      setStartTime(null);
+      setEndTime(null);
       setSubmitError(null);
       setIsSubmitting(false);
     }
@@ -62,6 +68,10 @@ export default function CreateEventModal({
     const trimmedName = name.trim();
     if (trimmedName.length < 2) {
       setSubmitError("Show name must be at least 2 characters.");
+      return;
+    }
+    if (startTime && endTime && endTime.getTime() < startTime.getTime()) {
+      setSubmitError("End must be after start.");
       return;
     }
 
@@ -75,6 +85,8 @@ export default function CreateEventModal({
             name: trimmedName,
             location: location.trim() || undefined,
             venue: venue.trim() || undefined,
+            startTime: startTime ? startTime.toISOString() : null,
+            endTime: endTime ? endTime.toISOString() : null,
           },
         }),
       ).unwrap();
@@ -98,22 +110,42 @@ export default function CreateEventModal({
       animationType="fade"
       onRequestClose={onClose}
     >
-      <RNPressable style={styles.overlay} onPress={onClose}>
+      <View style={styles.overlay}>
+        <RNPressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={styles.centered}
+          pointerEvents="box-none"
         >
-          <RNPressable onPress={(e) => e.stopPropagation()}>
-            <Box bg={surface} borderRadius="xl" p={6} w="100%" maxW="400">
-              <Text fontSize="xl" fontWeight="bold" color={textColor} mb={4}>
-                Create show
-              </Text>
+          <View style={[styles.card, { backgroundColor: surface }]}>
+            <Text fontSize="xl" fontWeight="bold" color={textColor} mb={3}>
+              Create show
+            </Text>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              style={styles.scroll}
+              contentContainerStyle={styles.scrollContent}
+              nestedScrollEnabled
+            >
               <VStack space={4}>
                 <BaseInput
                   label="Show name"
                   placeholder="TechCon 2025"
                   value={name}
                   onChangeText={setName}
+                />
+                <DateTimeField
+                  label="Starts"
+                  value={startTime}
+                  onChange={setStartTime}
+                  helperText="Optional — used for Setup vs Live"
+                />
+                <DateTimeField
+                  label="Ends"
+                  value={endTime}
+                  onChange={setEndTime}
+                  minimumDate={startTime ?? undefined}
+                  helperText="Optional — show ends after this time"
                 />
                 <BaseInput
                   label="Location"
@@ -132,22 +164,24 @@ export default function CreateEventModal({
                     {submitError}
                   </Text>
                 ) : null}
-                <BaseButton
-                  title={isSubmitting ? "Creating…" : "Create show"}
-                  variety="primary"
-                  onPress={() => void onSubmit()}
-                  isDisabled={isSubmitting}
-                />
-                <BaseButton
-                  title="Cancel"
-                  variety="secondary"
-                  onPress={onClose}
-                />
               </VStack>
-            </Box>
-          </RNPressable>
+            </ScrollView>
+            <VStack space={2} mt={3}>
+              <BaseButton
+                title={isSubmitting ? "Creating…" : "Create show"}
+                variety="primary"
+                onPress={() => void onSubmit()}
+                isDisabled={isSubmitting}
+              />
+              <BaseButton
+                title="Cancel"
+                variety="secondary"
+                onPress={onClose}
+              />
+            </VStack>
+          </View>
         </KeyboardAvoidingView>
-      </RNPressable>
+      </View>
     </RNModal>
   );
 }
@@ -161,5 +195,21 @@ const styles = StyleSheet.create({
   },
   centered: {
     width: "100%",
+    maxHeight: "88%",
+  },
+  card: {
+    borderRadius: 16,
+    padding: 20,
+    width: "100%",
+    maxWidth: 400,
+    alignSelf: "center",
+    maxHeight: "100%",
+  },
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  scrollContent: {
+    paddingBottom: 8,
   },
 });

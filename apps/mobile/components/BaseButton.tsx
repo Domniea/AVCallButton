@@ -9,6 +9,8 @@ interface BaseButtonProps {
   variety?: ButtonVariant;
   btnHeight?: number | string;
   btnWidth?: number | string;
+  /** Compact control for dense lists (alerts, inline actions). */
+  size?: "md" | "sm";
   center?: boolean;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
@@ -20,12 +22,12 @@ interface BaseButtonProps {
 /**
  * Primary is pinned to brand solids so token path issues can't wash out CTAs.
  * Matches packages/ui semanticTokens buttonPrimary*:
- *   bg #01796F (primary.500), fg #F2F2F2 (tertiary.50), pressed #01685F
+ *   bg #3B82F6 (primary.500), fg #FFFFFF, pressed #2563EB
  */
 const PRIMARY = {
-  bg: "#01796F",
-  fg: "#F2F2F2",
-  pressed: "#01685F",
+  bg: "#3B82F6",
+  fg: "#FFFFFF",
+  pressed: "#2563EB",
   border: "transparent",
   borderWidth: 0,
 } as const;
@@ -35,6 +37,7 @@ export const BaseButton: React.FC<BaseButtonProps> = ({
   variety = "primary",
   btnWidth = "100%",
   btnHeight,
+  size = "md",
   center,
   leftIcon,
   rightIcon,
@@ -42,6 +45,7 @@ export const BaseButton: React.FC<BaseButtonProps> = ({
   onPress,
   isDisabled,
 }) => {
+  const compact = size === "sm";
   const [pressed, setPressed] = useState(false);
 
   const secondaryBg = useTokenColor("buttonSecondaryBg", "buttonSecondaryBgDark");
@@ -103,7 +107,7 @@ export const BaseButton: React.FC<BaseButtonProps> = ({
         onPressIn={() => setPressed(true)}
         onPressOut={() => setPressed(false)}
         style={[
-          styles.button,
+          compact ? styles.buttonSm : styles.button,
           {
             backgroundColor: pressed ? pressedBg : bg,
             borderColor: border,
@@ -116,10 +120,10 @@ export const BaseButton: React.FC<BaseButtonProps> = ({
         {leftIcon}
         <Button.Text
           style={[
-            styles.label,
+            compact ? styles.labelSm : styles.label,
             {
               color: fg,
-              marginHorizontal: leftIcon || rightIcon ? 8 : 0,
+              marginHorizontal: leftIcon || rightIcon ? (compact ? 6 : 8) : 0,
             },
           ]}
         >
@@ -133,7 +137,7 @@ export const BaseButton: React.FC<BaseButtonProps> = ({
 
 const styles = StyleSheet.create({
   wrap: {
-    borderRadius: 24,
+    borderRadius: 12,
     overflow: "visible",
   },
   center: {
@@ -141,15 +145,28 @@ const styles = StyleSheet.create({
   },
   button: {
     minHeight: 48,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    borderRadius: 24,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  buttonSm: {
+    minHeight: 36,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
   },
   label: {
-    fontSize: 18,
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  labelSm: {
+    fontSize: 13,
     fontWeight: "600",
   },
 });

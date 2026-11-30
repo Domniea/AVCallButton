@@ -16,6 +16,8 @@ type BaseBottomSheetProps = {
   isOpen: boolean;
   onClose: () => void;
   title?: string;
+  /** Optional helper under the title (e.g. what a snooze still allows). */
+  subtitle?: string;
   /** Convenience list of action rows. Ignored when `children` is provided. */
   items?: BaseBottomSheetItem[];
   /** Custom sheet body. Prefer this for non-menu content. */
@@ -72,6 +74,7 @@ export function BaseBottomSheet({
   isOpen,
   onClose,
   title,
+  subtitle,
   items,
   children,
   cancelLabel = "Cancel",
@@ -99,6 +102,9 @@ export function BaseBottomSheet({
 
         {title ? (
           <Text style={[styles.title, { color: titleColor }]}>{title}</Text>
+        ) : null}
+        {subtitle ? (
+          <Text style={[styles.subtitle, { color: titleColor }]}>{subtitle}</Text>
         ) : null}
 
         {children
@@ -167,8 +173,18 @@ const styles = StyleSheet.create({
   title: {
     width: "100%",
     paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingTop: 8,
+    paddingBottom: 4,
     fontSize: 14,
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  subtitle: {
+    width: "100%",
+    paddingHorizontal: 20,
+    paddingBottom: 10,
+    fontSize: 12,
+    lineHeight: 16,
     textAlign: "center",
   },
   item: {

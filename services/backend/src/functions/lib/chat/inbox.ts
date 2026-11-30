@@ -18,6 +18,7 @@ export async function listInboxThreads(
     where: {
       userId: params.userId,
       status: MembershipStatus.ACTIVE,
+      hiddenAt: null,
       thread: {
         workspaceId: params.workspaceId,
         eventId: params.eventId,

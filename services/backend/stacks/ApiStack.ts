@@ -1,24 +1,23 @@
 import { StackContext, Api, use } from "sst/constructs";
-import { PRISMA_FUNCTION_DEFAULTS } from "./prismaLambda";
+import {
+  API_CORS,
+  COGNITO_CLIENT_ID,
+  COGNITO_REGION,
+  COGNITO_USER_POOL_ID,
+  apiFunctionDefaults,
+  attachApiRoutePermissions,
+} from "./apiShared";
 import { StorageStack } from "./StorageStack";
 
-const COGNITO_REGION = "us-east-1";
-const COGNITO_USER_POOL_ID = "us-east-1_9uafTDTow";
-const COGNITO_CLIENT_ID = "48h1itjn5g18fjbsap0cnqrr08";
-const APP_URL = "https://av-call-button-web.vercel.app";
-
+/**
+ * HTTP API + core account / workspace / event / invite routes.
+ * Rooms/zones/files and chat live in sibling stacks (CloudFormation 500-resource cap).
+ */
 export function ApiStack({ stack }: StackContext) {
   const { uploads, generated } = use(StorageStack);
 
   const api = new Api(stack, "Api", {
-    cors: {
-      allowHeaders: ["Authorization", "Content-Type"],
-      allowMethods: ["GET", "POST", "DELETE", "PATCH", "OPTIONS"],
-      allowOrigins: [
-        "http://localhost:3000",
-        "https://av-call-button-web.vercel.app",
-      ],
-    },
+    cors: API_CORS,
 
     authorizers: {
       jwt: {
@@ -32,35 +31,34 @@ export function ApiStack({ stack }: StackContext) {
 
     defaults: {
       authorizer: "jwt",
-      function: {
-        environment: {
-          COGNITO_REGION,
-          COGNITO_USER_POOL_ID,
-          COGNITO_CLIENT_ID,
-          DATABASE_URL: process.env.DATABASE_URL!,
-          VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY ?? "",
-          VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY ?? "",
-          VAPID_SUBJECT:
-            process.env.VAPID_SUBJECT ?? "mailto:domniea@gmail.com",
-          ABLY_API_KEY: process.env.ABLY_API_KEY ?? "",
-          SES_FROM_EMAIL: "domniea@gmail.com",
-          APP_URL,
-          UPLOADS_BUCKET_NAME: uploads.bucketName,
-          GENERATED_BUCKET_NAME: generated.bucketName,
-        },
-        ...PRISMA_FUNCTION_DEFAULTS,
-      },
+      function: apiFunctionDefaults({ uploads, generated }),
     },
 
     routes: {
-      // Auth
+      // Auth / profile
       "GET /me": "src/functions/me/index.handler",
+      "PUT /me": "src/functions/me/index.handler",
+      "POST /me/avatar": "src/functions/me/avatar.handler",
+      "POST /me/avatar/complete": "src/functions/me/avatar.handler",
+      "GET /me/push-prefs": "src/functions/me/pushPrefs.handler",
+      "PUT /me/push-prefs": "src/functions/me/pushPrefs.handler",
       "DELETE /account": "src/functions/account/delete.handler",
 
       // Me (crew / self-scoped)
       "GET /me/workspaces/{workspaceId}/events":
         "src/functions/me/workspaces/events/list.handler",
       "GET /me/events/{eventId}": "src/functions/me/events/detail.handler",
+      "GET /me/events/{eventId}/alert-board":
+        "src/functions/me/events/alertBoard.handler",
+      "GET /me/events/{eventId}/alerts":
+        "src/functions/me/events/alerts/list.handler",
+      "GET /me/events/{eventId}/alert-push-prefs":
+        "src/functions/me/events/alertPushPrefs.handler",
+      "PUT /me/events/{eventId}/alert-push-prefs":
+        "src/functions/me/events/alertPushPrefs.handler",
+      "GET /me/events/{eventId}/rooms/{roomId}/alerts":
+        "src/functions/me/events/rooms/alerts.handler",
+      "GET /me/device-tokens": "src/functions/me/deviceTokens/list.handler",
       "POST /me/device-tokens": "src/functions/me/deviceTokens/upsert.handler",
       "DELETE /me/device-tokens/{deviceTokenId}":
         "src/functions/me/deviceTokens/delete.handler",
@@ -72,6 +70,12 @@ export function ApiStack({ stack }: StackContext) {
       // Workspaces
       "GET /workspaces": "src/functions/workspaces/list.handler",
       "POST /workspaces/org": "src/functions/workspaces/createOrg.handler",
+      "PATCH /workspaces/{workspaceId}":
+        "src/functions/workspaces/update.handler",
+      "GET /workspaces/{workspaceId}/roles":
+        "src/functions/workspaces/roles/list.handler",
+      "PATCH /workspaces/{workspaceId}/roles":
+        "src/functions/workspaces/roles/update.handler",
       "DELETE /workspaces/{workspaceId}":
         "src/functions/workspaces/delete.handler",
 
@@ -90,6 +94,7 @@ export function ApiStack({ stack }: StackContext) {
         "src/functions/events/list.handler",
       "POST /workspaces/{workspaceId}/events":
         "src/functions/events/create.handler",
+      "PATCH /events/{eventId}": "src/functions/events/update.handler",
       "DELETE /events/{eventId}": "src/functions/events/delete.handler",
 
       // Roster
@@ -99,54 +104,16 @@ export function ApiStack({ stack }: StackContext) {
         "src/functions/events/roster/deletePendingInvite.handler",
       "POST /events/{eventId}/roster/assignments":
         "src/functions/events/roster/assign.handler",
-
-      // Zones
-      "GET /events/{eventId}/zones": "src/functions/events/zones/list.handler",
-      "POST /events/{eventId}/zones":
-        "src/functions/events/zones/create.handler",
-      "PATCH /events/{eventId}/zones/{zoneId}":
-        "src/functions/events/zones/update.handler",
-      "DELETE /events/{eventId}/zones/{zoneId}":
-        "src/functions/events/zones/delete.handler",
-
-      // Zone coverage
-      "GET /events/{eventId}/zones/{zoneId}/coverage":
-        "src/functions/events/zones/coverage/list.handler",
-      "POST /events/{eventId}/zones/{zoneId}/coverage":
-        "src/functions/events/zones/coverage/create.handler",
-      "DELETE /events/{eventId}/zones/{zoneId}/coverage/{membershipId}":
-        "src/functions/events/zones/coverage/delete.handler",
-
-      // Rooms
-      "GET /events/{eventId}/rooms": "src/functions/events/rooms/list.handler",
-      "POST /events/{eventId}/rooms":
-        "src/functions/events/rooms/create.handler",
-      "PATCH /events/{eventId}/rooms/{roomId}":
-        "src/functions/events/rooms/update.handler",
-      "DELETE /events/{eventId}/rooms/{roomId}":
-        "src/functions/events/rooms/delete.handler",
-
-      // Room files
-      "GET /events/{eventId}/rooms/{roomId}/files":
-        "src/functions/events/rooms/files/list.handler",
-      "POST /events/{eventId}/rooms/{roomId}/files":
-        "src/functions/events/rooms/files/create.handler",
-      "GET /events/{eventId}/rooms/{roomId}/files/{fileId}/download":
-        "src/functions/events/rooms/files/download.handler",
-      "POST /events/{eventId}/rooms/{roomId}/files/{fileId}/complete":
-        "src/functions/events/rooms/files/complete.handler",
-
-      // Room coverage
-      "GET /events/{eventId}/rooms/{roomId}/coverage":
-        "src/functions/events/rooms/coverage/list.handler",
-      "POST /events/{eventId}/rooms/{roomId}/coverage":
-        "src/functions/events/rooms/coverage/create.handler",
-      "DELETE /events/{eventId}/rooms/{roomId}/coverage/{membershipId}":
-        "src/functions/events/rooms/coverage/delete.handler",
+      "PATCH /events/{eventId}/roster/assignments/{assignmentId}":
+        "src/functions/events/roster/updateAssignment.handler",
 
       // Alerts (crew)
       "POST /events/{eventId}/alerts/{alertId}/resolve":
         "src/functions/events/alerts/resolve.handler",
+      "POST /events/{eventId}/alerts/{alertId}/claim":
+        "src/functions/events/alerts/claim.handler",
+      "POST /events/{eventId}/alerts/{alertId}/request-backup":
+        "src/functions/events/alerts/requestBackup.handler",
 
       // Invites
       "POST /workspaces/{workspaceId}/invites":
@@ -156,17 +123,6 @@ export function ApiStack({ stack }: StackContext) {
       "POST /invites/accept": "src/functions/invites/accept.handler",
       "PATCH /workspaces/{workspaceId}/invites/{inviteId}/revoke":
         "src/functions/invites/revoke.handler",
-
-      // Chat
-      "GET /chat/inbox": "src/functions/chat/inbox.handler",
-      "POST /chat/dms": "src/functions/chat/dms/create.handler",
-      "POST /chat/ably-token": "src/functions/chat/ably-token.handler",
-      "GET /chat/threads/{threadId}/messages":
-        "src/functions/chat/threads/messages/list.handler",
-      "POST /chat/threads/{threadId}/messages":
-        "src/functions/chat/threads/messages/create.handler",
-      "POST /chat/threads/{threadId}/read":
-        "src/functions/chat/threads/read.handler",
 
       // Public (no auth) — guest QR call flow
       "GET /public/call/{callToken}/meta": {
@@ -180,14 +136,8 @@ export function ApiStack({ stack }: StackContext) {
     },
   });
 
-  api.attachPermissions([
-    "ses:SendEmail",
-    "ses:SendRawEmail",
-    "cognito-idp:AdminDeleteUser",
-    "cognito-idp:AdminGetUser",
-    uploads,
-    generated,
-  ]);
+  attachApiRoutePermissions(api, { uploads, generated });
+
   stack.addOutputs({
     ApiEndpoint: api.url,
   });

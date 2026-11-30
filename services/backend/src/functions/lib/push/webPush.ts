@@ -69,6 +69,15 @@ function buildPayload(notification: PushNotification): string {
   if (notification.data?.workspaceId) {
     data.workspaceId = notification.data.workspaceId;
   }
+  if (notification.data?.action) {
+    data.action = notification.data.action;
+  }
+  if (notification.data?.title) {
+    data.title = notification.data.title;
+  }
+  if (notification.data?.priority) {
+    data.priority = notification.data.priority;
+  }
 
   const payload: WebPushPayload = {
     title: notification.title,

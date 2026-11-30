@@ -12,8 +12,13 @@ export function useEventScreenData(workspaceId: string, eventId: string) {
 
   const authStatus = useSelector((state: RootState) => state.auth.status);
   const authUser = useSelector((state: RootState) => state.auth.user);
+  const eventsWorkspaceId = useSelector(
+    (state: RootState) => state.events.workspaceId,
+  );
   const event = useSelector((state: RootState) =>
-    state.events.events.find((e) => e.id === eventId),
+    state.events.workspaceId === workspaceId
+      ? state.events.events.find((e) => e.id === eventId)
+      : undefined,
   );
   const eventsFetchStatus = useSelector(
     (state: RootState) => state.events.fetchStatus,
@@ -45,10 +50,20 @@ export function useEventScreenData(workspaceId: string, eventId: string) {
 
   useEffect(() => {
     if (authStatus !== "authenticated" || !workspaceId) return;
-    if (eventsFetchStatus === "idle") {
-      void dispatch(fetchEventsThunk(workspaceId));
+    if (
+      eventsWorkspaceId === workspaceId &&
+      (eventsFetchStatus === "succeeded" || eventsFetchStatus === "loading")
+    ) {
+      return;
     }
-  }, [authStatus, workspaceId, eventsFetchStatus, dispatch]);
+    void dispatch(fetchEventsThunk(workspaceId));
+  }, [
+    authStatus,
+    workspaceId,
+    eventsWorkspaceId,
+    eventsFetchStatus,
+    dispatch,
+  ]);
 
   useEffect(() => {
     if (authStatus !== "authenticated" || !authUser || !eventId) return;

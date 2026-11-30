@@ -89,6 +89,17 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
 
     await authorize(userId, workspaceId, "workspace:update");
 
+    const workspace = await prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { type: true },
+    });
+    if (!workspace) {
+      return badRequest("Workspace not found");
+    }
+    if (workspace.type !== "org") {
+      return forbidden("Rank names can only be customized on organization workspaces");
+    }
+
     await prisma.$transaction(
       patches.map((p) =>
         prisma.workspaceRole.update({

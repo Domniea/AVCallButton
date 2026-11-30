@@ -15,9 +15,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDispatch, useSelector } from "react-redux";
 
 import type { AppDispatch, RootState, WorkspaceSummary } from "@av/store";
-import { fetchWorkspacesThunk, setActiveWorkspace } from "@av/store";
+import {
+  fetchEventsThunk,
+  fetchWorkspacesThunk,
+  setActiveWorkspace,
+} from "@av/store";
 
 import { WorkspaceMark } from "../../components/WorkspaceMark";
+import { phaseLabel, resolveEventPhase } from "../event/eventPhase";
 import { useViewMode } from "../hooks/useViewMode";
 import {
   clearLastSession,
@@ -25,6 +30,7 @@ import {
   type LastSession,
 } from "../lib/lastSession";
 import { canAccessAdminDash, resolveViewMode } from "../lib/viewMode";
+import { canManageOrgWorkspace } from "../lib/workspaceAdmin";
 import { workspaceDisplayName } from "../lib/workspaceDisplayName";
 import { useEventDrawer } from "./EventDrawerContext";
 import type { MainStackParamList } from "./types";
@@ -43,6 +49,8 @@ type DrawerItem = {
   icon: keyof typeof Ionicons.glyphMap;
   onPress: () => void;
   leadOnly?: boolean;
+  /** Org manager+ only — workspace name, ranks, etc. */
+  orgAdminOnly?: boolean;
 };
 
 export function AppDrawer() {
@@ -60,11 +68,23 @@ export function AppDrawer() {
     (state: RootState) => state.workspace.workspaces,
   );
   const events = useSelector((state: RootState) => state.events.events);
+  const eventsWorkspaceId = useSelector(
+    (state: RootState) => state.events.workspaceId,
+  );
+  const crewDetail = useSelector(
+    (state: RootState) => state.crewDash.eventDetail,
+  );
+  const crewEventId = useSelector((state: RootState) => state.crewDash.eventId);
   const user = useSelector((state: RootState) => state.auth.user);
 
   useEffect(() => {
     if (!isOpen) return;
-    void getLastSession().then(setSession).catch(() => setSession(null));
+    void getLastSession().then((next) => {
+      setSession(next);
+      if (next?.workspaceId) {
+        void dispatch(fetchEventsThunk(next.workspaceId));
+      }
+    }).catch(() => setSession(null));
     void dispatch(fetchWorkspacesThunk());
   }, [isOpen, dispatch]);
 
@@ -91,10 +111,29 @@ export function AppDrawer() {
   const workspace = workspaces.find(
     (w) => w.workspaceId === session?.workspaceId,
   );
-  const event = events.find((e) => e.id === session?.eventId);
+  const eventFromList =
+    eventsWorkspaceId === session?.workspaceId
+      ? events.find((e) => e.id === session?.eventId)
+      : undefined;
+  const eventFromCrew =
+    crewEventId === session?.eventId ? crewDetail?.event : undefined;
+  const event = eventFromList ?? eventFromCrew;
   const roleRank = workspace?.roleRank ?? 0;
   const mode = resolveViewMode(roleRank, viewMode);
   const isLead = mode === "admin" && canAccessAdminDash(roleRank);
+  const showOrgSettings = canManageOrgWorkspace(workspace);
+  const roleLabel =
+    (crewEventId === session?.eventId
+      ? crewDetail?.assignment?.roleName?.trim()
+      : null) ||
+    workspace?.roleName?.trim() ||
+    workspace?.role?.trim() ||
+    null;
+  const eventStatusLabel = event?.status
+    ? phaseLabel(resolveEventPhase(event))
+    : null;
+  const youLabel =
+    user?.displayName?.trim() || user?.email?.split("@")[0] || null;
 
   const runAndClose = useCallback(
     (action: () => void) => {
@@ -215,18 +254,28 @@ export function AppDrawer() {
         onPress: () => goTab("dash", "eventStaff"),
       },
       {
+        key: "workspaceSettings",
+        label: "Workspace settings",
+        icon: "business-outline",
+        orgAdminOnly: true,
+        onPress: () =>
+          runAndClose(() => navigation.navigate("settingsWorkspace")),
+      },
+      {
         key: "settings",
         label: "Settings",
         icon: "settings-outline",
         onPress: () => runAndClose(() => navigation.navigate("settings")),
       },
     ];
-    return rows.filter((row) => !row.leadOnly || isLead);
-  }, [goTab, isLead, navigation, runAndClose]);
+    return rows.filter((row) => {
+      if (row.orgAdminOnly) return showOrgSettings;
+      if (row.leadOnly) return isLead;
+      return true;
+    });
+  }, [goTab, isLead, navigation, runAndClose, showOrgSettings]);
 
   if (!visible) return null;
-
-  const displayName = user?.email ?? user?.id ?? "Account";
 
   return (
     <Modal
@@ -284,21 +333,32 @@ export function AppDrawer() {
             </View>
 
             <View style={styles.eventInfo}>
-              <Text style={styles.sectionLabel}>Event</Text>
-              <Text style={styles.infoLine}>
-                Status: {event?.status ?? "—"}
-              </Text>
-              {event?.location ? (
+              <Text style={styles.sectionLabel}>This event</Text>
+              {eventStatusLabel ? (
                 <Text style={styles.infoLine}>
+                  Status: {eventStatusLabel}
+                </Text>
+              ) : null}
+              {roleLabel ? (
+                <Text style={styles.infoLine} numberOfLines={1}>
+                  Your role: {roleLabel}
+                </Text>
+              ) : null}
+              {event?.location ? (
+                <Text style={styles.infoLine} numberOfLines={1}>
                   Location: {event.location}
                 </Text>
               ) : null}
               {event?.venue ? (
-                <Text style={styles.infoLine}>Venue: {event.venue}</Text>
+                <Text style={styles.infoLine} numberOfLines={1}>
+                  Venue: {event.venue}
+                </Text>
               ) : null}
-              <Text style={styles.infoLine} numberOfLines={1}>
-                Signed in: {displayName}
-              </Text>
+              {youLabel ? (
+                <Text style={styles.infoLine} numberOfLines={1}>
+                  You: {youLabel}
+                </Text>
+              ) : null}
             </View>
 
             <View style={styles.nav}>

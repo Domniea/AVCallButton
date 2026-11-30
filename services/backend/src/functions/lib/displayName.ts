@@ -35,3 +35,30 @@ export function senderLabelFromEmail(
   if (!token) return "Someone";
   return token.charAt(0).toUpperCase() + token.slice(1);
 }
+
+function possessive(label: string): string {
+  const trimmed = label.trim();
+  if (!trimmed) return "Host's";
+  return trimmed.endsWith("s") || trimmed.endsWith("s.")
+    ? `${trimmed}'`
+    : `${trimmed}'s`;
+}
+
+/**
+ * Guest view of someone else's personal workspace.
+ * Prefer short profile label ("Adam D.'s show") over the long full name.
+ */
+export function guestPersonalWorkspaceLabel(params: {
+  displayName?: string | null;
+  email?: string | null;
+}): string {
+  const fromProfile = params.displayName?.trim();
+  if (fromProfile) {
+    return `${possessive(shortSenderLabel(fromProfile))} show`;
+  }
+  const fromEmail = senderLabelFromEmail(params.email);
+  if (fromEmail !== "Someone") {
+    return `${possessive(fromEmail)} show`;
+  }
+  return "Host's show";
+}

@@ -4,7 +4,6 @@ import { useDispatch, useSelector } from "react-redux";
 import { useFocusEffect } from "@react-navigation/native";
 
 import type { AppDispatch, RootState } from "@av/store";
-import { hasPermissionForRank } from "@av/store";
 import {
   fetchWorkspaceRolesThunk,
   fetchWorkspacesThunk,
@@ -16,9 +15,11 @@ import { BaseButton } from "../../../components/BaseButton";
 import { BaseCard } from "../../../components/BaseCard";
 import { BaseInput } from "../../../components/BaseInput";
 import { ScreenLayout } from "../../../components/ScreenLayout";
-import { Text, VStack } from "../../../components/ui/layout";
+import { WorkspaceMark } from "../../../components/WorkspaceMark";
+import { HStack, Text, VStack } from "../../../components/ui/layout";
 import { useThemeColors } from "../../../hooks/useThemeColors";
 import { getLastSession, type LastSession } from "../../lib/lastSession";
+import { canManageOrgWorkspace } from "../../lib/workspaceAdmin";
 import { workspaceDisplayName } from "../../lib/workspaceDisplayName";
 
 const RANK_HINT: Record<number, string> = {
@@ -29,6 +30,7 @@ const RANK_HINT: Record<number, string> = {
   10: "Owner",
 };
 
+/** Org-only admin: name + rank display names. Personal has no settings surface. */
 export default function SettingsWorkspace() {
   const dispatch = useDispatch<AppDispatch>();
   const { text, muted } = useThemeColors();
@@ -65,19 +67,17 @@ export default function SettingsWorkspace() {
   const workspace = workspaces.find(
     (w) => w.workspaceId === session?.workspaceId,
   );
-  const canEdit =
-    !!workspace &&
-    hasPermissionForRank(workspace.roleRank, "workspace:update");
-  const isOrg = workspace?.type === "org";
+  const canEdit = canManageOrgWorkspace(workspace);
+  const label = workspace ? workspaceDisplayName(workspace) : "Workspace";
   const roles = workspace
     ? rolesByWorkspaceId[workspace.workspaceId] ?? []
     : [];
 
   useEffect(() => {
-    if (workspace) {
+    if (workspace?.type === "org") {
       setNameDraft(workspace.name);
     }
-  }, [workspace?.workspaceId, workspace?.name]);
+  }, [workspace?.workspaceId, workspace?.name, workspace?.type]);
 
   useEffect(() => {
     if (roles.length === 0) return;
@@ -94,7 +94,7 @@ export default function SettingsWorkspace() {
   }, [roleDrafts, roles]);
 
   const onSaveName = useCallback(() => {
-    if (!workspace || !isOrg) return;
+    if (!workspace || !canEdit) return;
     const next = nameDraft.trim();
     if (next.length < 2) {
       setStatus("Name must be at least 2 characters.");
@@ -114,10 +114,10 @@ export default function SettingsWorkspace() {
         );
       })
       .finally(() => setSavingName(false));
-  }, [dispatch, isOrg, nameDraft, workspace]);
+  }, [canEdit, dispatch, nameDraft, workspace]);
 
   const onSaveRoles = useCallback(() => {
-    if (!workspace) return;
+    if (!workspace || !canEdit) return;
     const payload = roles.map((r) => ({
       rank: r.rank,
       name: (roleDrafts[r.rank] ?? r.name).trim(),
@@ -143,28 +143,36 @@ export default function SettingsWorkspace() {
         );
       })
       .finally(() => setSavingRoles(false));
-  }, [dispatch, roleDrafts, roles, workspace]);
+  }, [canEdit, dispatch, roleDrafts, roles, workspace]);
 
   if (!workspace) {
     return (
-      <ScreenLayout title="Workspace" showBack showMenu={false} maxW="640">
+      <ScreenLayout title="Workspace settings" showBack showMenu={false} maxW="640">
         <Text fontSize="sm" color={muted}>
-          Select an event first so we know which workspace to edit.
+          Open an event in an organization workspace to manage its settings.
         </Text>
+      </ScreenLayout>
+    );
+  }
+
+  if (workspace.type !== "org") {
+    return (
+      <ScreenLayout title="Personal" showBack showMenu={false} maxW="640">
+        <BaseCard title="No workspace admin" titleAlign="start" variant="outline">
+          <Text fontSize="sm" color={muted}>
+            Personal workspaces stay simple — no rename, rank labels, logo, or
+            billing. Use an organization workspace for those controls.
+          </Text>
+        </BaseCard>
       </ScreenLayout>
     );
   }
 
   if (!canEdit) {
     return (
-      <ScreenLayout
-        title={workspaceDisplayName(workspace)}
-        showBack
-        showMenu={false}
-        maxW="640"
-      >
+      <ScreenLayout title={label} showBack showMenu={false} maxW="640">
         <Text fontSize="sm" color={muted}>
-          Only managers and owners can edit workspace settings.
+          Only managers and owners can edit organization settings.
         </Text>
       </ScreenLayout>
     );
@@ -172,43 +180,48 @@ export default function SettingsWorkspace() {
 
   return (
     <ScreenLayout
-      title="Workspace"
-      subtitle={workspaceDisplayName(workspace)}
+      title="Workspace settings"
+      subtitle={label}
       showBack
       showMenu={false}
       maxW="640"
     >
-      {isOrg ? (
-        <BaseCard title="Organization name" titleAlign="start" variant="outline">
-          <VStack space={3} alignItems="stretch">
-            <BaseInput
-              label="Name"
-              value={nameDraft}
-              onChangeText={setNameDraft}
-              autoCapitalize="words"
-              maxLength={100}
-            />
-            <BaseButton
-              title={savingName ? "Saving…" : "Save name"}
-              variety="secondary"
-              btnWidth="100%"
-              isDisabled={
-                savingName ||
-                nameDraft.trim() === workspace.name ||
-                nameDraft.trim().length < 2
-              }
-              onPress={onSaveName}
-            />
+      <BaseCard variant="outline">
+        <HStack space={3} alignItems="center">
+          <WorkspaceMark name={label} type="org" size={40} />
+          <VStack flex={1} space={0.5}>
+            <Text fontSize="md" fontWeight="semibold" color={text}>
+              {label}
+            </Text>
+            <Text fontSize="sm" color={muted}>
+              Organization
+            </Text>
           </VStack>
-        </BaseCard>
-      ) : (
-        <BaseCard title="Workspace" titleAlign="start" variant="outline">
-          <Text fontSize="sm" color={muted}>
-            Personal workspaces stay labeled Personal. Create an organization
-            from Developer tools when you need a named company workspace.
-          </Text>
-        </BaseCard>
-      )}
+        </HStack>
+      </BaseCard>
+
+      <BaseCard title="Organization name" titleAlign="start" variant="outline">
+        <VStack space={3} alignItems="stretch">
+          <BaseInput
+            label="Name"
+            value={nameDraft}
+            onChangeText={setNameDraft}
+            autoCapitalize="words"
+            maxLength={100}
+          />
+          <BaseButton
+            title={savingName ? "Saving…" : "Save name"}
+            variety="secondary"
+            btnWidth="100%"
+            isDisabled={
+              savingName ||
+              nameDraft.trim() === workspace.name ||
+              nameDraft.trim().length < 2
+            }
+            onPress={onSaveName}
+          />
+        </VStack>
+      </BaseCard>
 
       <BaseCard title="Rank display names" titleAlign="start" variant="outline">
         <VStack space={3} alignItems="stretch">
@@ -236,6 +249,12 @@ export default function SettingsWorkspace() {
             onPress={onSaveRoles}
           />
         </VStack>
+      </BaseCard>
+
+      <BaseCard title="Coming later" titleAlign="start" variant="outline">
+        <Text fontSize="sm" color={muted}>
+          Organization logo and billing/seats will live here.
+        </Text>
       </BaseCard>
 
       {status ? (

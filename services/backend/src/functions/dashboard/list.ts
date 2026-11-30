@@ -2,6 +2,7 @@ import type { APIGatewayProxyHandlerV2WithJWTAuthorizer } from "aws-lambda";
 
 import { prisma } from "../lib/prisma";
 import { membershipToDashboardWorkspace } from "../lib/mappers/workspace";
+import { guestPersonalOwnerLabelsByWorkspaceId } from "../lib/personalWorkspaceOwnerLabels";
 import { serverError } from "../lib/responses";
 
 export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
@@ -29,8 +30,15 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
       },
     });
 
+    const guestLabels = await guestPersonalOwnerLabelsByWorkspaceId({
+      viewerUserId: userId,
+      workspaces: memberships.map((m) => m.workspace),
+    });
+
     const workspaces = memberships.map((m) =>
-      membershipToDashboardWorkspace(m, userId),
+      membershipToDashboardWorkspace(m, userId, {
+        guestOwnerLabel: guestLabels.get(m.workspace.id),
+      }),
     );
 
     return {

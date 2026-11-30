@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  guestPersonalWorkspaceLabel,
   parseDisplayName,
   senderLabelFromEmail,
   shortSenderLabel,
@@ -29,5 +30,26 @@ describe("senderLabelFromEmail", () => {
   it("uses the local part token", () => {
     expect(senderLabelFromEmail("sevro.barca@example.com")).toBe("Sevro");
     expect(senderLabelFromEmail(null)).toBe("Someone");
+  });
+});
+
+describe("guestPersonalWorkspaceLabel", () => {
+  it("uses a short profile label", () => {
+    expect(
+      guestPersonalWorkspaceLabel({ displayName: "Adam Domnie" }),
+    ).toBe("Adam D.'s show");
+  });
+
+  it("falls back to email local part", () => {
+    expect(
+      guestPersonalWorkspaceLabel({
+        displayName: null,
+        email: "domniea@gmail.com",
+      }),
+    ).toBe("Domniea's show");
+  });
+
+  it("falls back to Host when unknown", () => {
+    expect(guestPersonalWorkspaceLabel({})).toBe("Host's show");
   });
 });

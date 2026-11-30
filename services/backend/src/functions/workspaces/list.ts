@@ -6,6 +6,7 @@ import { prisma } from "../lib/prisma";
 import { normalizeEmail } from "../lib/email";
 import { serverError } from "../lib/responses";
 import { membershipToWorkspaceSummary } from "../lib/mappers/workspace";
+import { guestPersonalOwnerLabelsByWorkspaceId } from "../lib/personalWorkspaceOwnerLabels";
 import { seedDefaultWorkspaceRoles } from "../lib/workspaceRoles";
 
 const membershipInclude = {
@@ -109,11 +110,19 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
       include: membershipInclude,
     });
 
+    const forResponse = membershipsForResponse(memberships, userId);
+    const guestLabels = await guestPersonalOwnerLabelsByWorkspaceId({
+      viewerUserId: userId,
+      workspaces: forResponse.map((m) => m.workspace),
+    });
+
     return {
       statusCode: 200,
       body: JSON.stringify({
-        workspaces: membershipsForResponse(memberships, userId).map((m) =>
-          membershipToWorkspaceSummary(m, userId),
+        workspaces: forResponse.map((m) =>
+          membershipToWorkspaceSummary(m, userId, {
+            guestOwnerLabel: guestLabels.get(m.workspace.id),
+          }),
         ),
       }),
     };

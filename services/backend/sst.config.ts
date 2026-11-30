@@ -15,7 +15,6 @@ export default {
   },
   stacks(app: App) {
     app.stack(StorageStack);
-    // One HTTP API; route Lambdas split across stacks for the 500 CFN resource cap.
     app.stack(ApiStack);
     app.stack(ApiEventResourcesStack);
     app.stack(ApiChatStack);

@@ -16,26 +16,34 @@ export type MembershipWithDashboardWorkspace = Membership & {
   workspaceRole: WorkspaceRole;
 };
 
-/** API-facing label: home personal → "Personal"; guest personal → "Shared workspace". */
+export type DisplayWorkspaceNameOptions = {
+  /** Precomputed guest label, e.g. "Adam D.'s show". */
+  guestOwnerLabel?: string | null;
+};
+
+/** API-facing label: home personal → "Personal"; guest personal → owner's short show name. */
 export function displayWorkspaceName(
   workspace: Pick<Workspace, "type" | "name">,
   viewerUserId?: string,
+  options?: DisplayWorkspaceNameOptions,
 ): string {
   if (workspace.type !== "personal") return workspace.name;
   if (viewerUserId && workspace.name === `Personal – ${viewerUserId}`) {
     return "Personal";
   }
-  // Invited into someone else's personal workspace — avoid a second "Personal" label.
-  return "Shared workspace";
+  const guest = options?.guestOwnerLabel?.trim();
+  if (guest) return guest;
+  return "Host's show";
 }
 
 export function membershipToWorkspaceSummary(
   m: MembershipWithWorkspaceSummary,
   viewerUserId?: string,
+  options?: DisplayWorkspaceNameOptions,
 ) {
   return {
     workspaceId: m.workspace.id,
-    name: displayWorkspaceName(m.workspace, viewerUserId),
+    name: displayWorkspaceName(m.workspace, viewerUserId, options),
     type: m.workspace.type,
     createdAt: m.workspace.createdAt,
     eventCount: m.workspace._count.events,
@@ -46,10 +54,11 @@ export function membershipToWorkspaceSummary(
 export function membershipToDashboardWorkspace(
   m: MembershipWithDashboardWorkspace,
   viewerUserId?: string,
+  options?: DisplayWorkspaceNameOptions,
 ) {
   return {
     workspaceId: m.workspace.id,
-    name: displayWorkspaceName(m.workspace, viewerUserId),
+    name: displayWorkspaceName(m.workspace, viewerUserId, options),
     type: m.workspace.type,
     role: roleKeyFromRank(m.workspaceRole.rank),
     eventCount: m.workspace._count.events,

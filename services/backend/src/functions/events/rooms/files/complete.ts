@@ -10,7 +10,7 @@ import {
   notFound,
   serverError,
 } from "../../../lib/responses";
-import { objectExists, uploadsBucketName } from "../../../lib/s3";
+import { headObject, uploadsBucketName } from "../../../lib/s3";
 
 export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
   event,
@@ -38,15 +38,30 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
       return { statusCode: 200, body: JSON.stringify({ file: fileToApi(file) }) };
     }
 
-    const exists = await objectExists({
+    const head = await headObject({
       bucket: uploadsBucketName(),
       key: file.key,
     });
-    if (!exists) return badRequest("Upload not found in storage");
+    if (!head) return badRequest("Upload not found in storage");
+    if (head.contentLength < 1) {
+      return badRequest("Upload is empty — re-upload the file");
+    }
+    if (
+      typeof file.sizeBytes === "number" &&
+      file.sizeBytes > 0 &&
+      head.contentLength !== file.sizeBytes
+    ) {
+      return badRequest(
+        `Upload size mismatch (stored ${head.contentLength} bytes, expected ${file.sizeBytes}) — re-upload the file`,
+      );
+    }
 
     const updated = await prisma.file.update({
       where: { id: file.id },
-      data: { status: FileStatus.READY },
+      data: {
+        status: FileStatus.READY,
+        sizeBytes: head.contentLength,
+      },
     });
 
     return {

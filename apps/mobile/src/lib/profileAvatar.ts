@@ -1,3 +1,4 @@
+import { File } from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
@@ -205,13 +206,22 @@ export async function uploadProfileAvatarBytes(
     originalName,
   });
 
-  const uploaded = await FileSystem.uploadAsync(uploadUrl, picked.uri, {
-    httpMethod: "PUT",
-    uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+  // Read bytes then PUT — `uploadAsync(file://…)` can land empty/tiny objects on device.
+  const local = new File(picked.uri);
+  if (!local.exists) {
+    throw new Error("Selected photo is no longer available");
+  }
+  const bytes = await local.bytes();
+  if (bytes.byteLength < 1) {
+    throw new Error("Selected photo is empty");
+  }
+  const putRes = await fetch(uploadUrl, {
+    method: "PUT",
     headers: { "Content-Type": headers["Content-Type"] },
+    body: bytes,
   });
-  if (uploaded.status < 200 || uploaded.status >= 300) {
-    throw new Error(`Failed to upload photo (${uploaded.status})`);
+  if (!putRes.ok) {
+    throw new Error(`Failed to upload photo (${putRes.status})`);
   }
 
   return { key, contentType: picked.contentType };

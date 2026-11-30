@@ -86,6 +86,35 @@ function extFromMime(mime: string | null | undefined, fallback = "jpg") {
   return fallback;
 }
 
+/**
+ * Read local file bytes and PUT them to a presigned S3 URL.
+ * Avoids `uploadAsync(file://…)` which can complete with a tiny/empty object on device.
+ */
+async function putLocalFileToPresignedUrl(
+  uri: string,
+  uploadUrl: string,
+  contentType: string,
+): Promise<number> {
+  const local = new File(uri);
+  if (!local.exists) {
+    throw new Error("Selected file is no longer available");
+  }
+  const bytes = await local.bytes();
+  if (bytes.byteLength < 1) {
+    throw new Error("Selected file is empty");
+  }
+
+  const putRes = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": contentType },
+    body: bytes,
+  });
+  if (!putRes.ok) {
+    throw new Error(`Failed to upload file to storage (${putRes.status})`);
+  }
+  return bytes.byteLength;
+}
+
 type PickedLocalFile = {
   uri: string;
   originalName: string;
@@ -118,11 +147,10 @@ async function uploadLocalFile(
   roomId: string,
   picked: PickedLocalFile,
 ): Promise<StoredFile> {
-  const sizeBytes = await resolveSizeBytes(picked.uri, picked.sizeBytes);
   const contentType = resolveContentType(picked.originalName, picked.contentType);
+  // Measure from the on-disk file so complete() can verify S3 ContentLength.
+  const sizeBytes = await resolveSizeBytes(picked.uri, null);
 
-  // Native: stream the local file URI straight to S3. Blob/`fetch(file://)` PUTs
-  // are unreliable on React Native and often surface as opaque axios/network errors.
   const { file: pending, uploadUrl, headers } = await requestRoomFileUpload(
     token,
     eventId,
@@ -134,13 +162,15 @@ async function uploadLocalFile(
     },
   );
 
-  const uploaded = await FileSystem.uploadAsync(uploadUrl, picked.uri, {
-    httpMethod: "PUT",
-    uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
-    headers: { "Content-Type": headers["Content-Type"] },
-  });
-  if (uploaded.status < 200 || uploaded.status >= 300) {
-    throw new Error(`Failed to upload file to storage (${uploaded.status})`);
+  const uploadedBytes = await putLocalFileToPresignedUrl(
+    picked.uri,
+    uploadUrl,
+    headers["Content-Type"],
+  );
+  if (uploadedBytes !== sizeBytes) {
+    throw new Error(
+      `Upload size mismatch (read ${uploadedBytes} bytes, expected ${sizeBytes})`,
+    );
   }
 
   const { file: ready } = await completeRoomFileUpload(

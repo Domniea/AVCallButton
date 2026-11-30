@@ -86,3 +86,21 @@ export async function objectExists(params: {
     return false;
   }
 }
+
+/** HEAD an object; returns null when missing. */
+export async function headObject(params: {
+  bucket: string;
+  key: string;
+}): Promise<{ contentLength: number; contentType: string | undefined } | null> {
+  try {
+    const res = await s3.send(
+      new HeadObjectCommand({ Bucket: params.bucket, Key: params.key }),
+    );
+    return {
+      contentLength: res.ContentLength ?? 0,
+      contentType: res.ContentType,
+    };
+  } catch {
+    return null;
+  }
+}

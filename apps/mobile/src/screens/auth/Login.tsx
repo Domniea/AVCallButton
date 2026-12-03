@@ -83,7 +83,11 @@ export default function Login() {
   }
 
   return (
-    <AuthLayout title="AV Call Button" subtitle="Sign in to continue">
+    <AuthLayout
+      title="Call Button"
+      subtitle="Sign in to continue"
+      brandMarkSize="hero"
+    >
       <VStack space={4}>
         <RHFInput
           control={control}

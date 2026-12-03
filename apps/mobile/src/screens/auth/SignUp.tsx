@@ -43,7 +43,8 @@ export default function SignUp() {
   return (
     <AuthLayout
       title="Create Account"
-      subtitle="Get started with AV Call Button"
+      subtitle="Get started with Call Button"
+      brandMarkSize="hero"
     >
       <VStack space={4}>
         <RHFInput

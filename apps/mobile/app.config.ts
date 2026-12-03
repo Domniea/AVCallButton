@@ -42,7 +42,7 @@ export default function ({ config }: ConfigContext): ExpoConfig {
     splash: {
       image: "./assets/splash-icon.png",
       resizeMode: "contain",
-      backgroundColor: "#ffffff",
+      backgroundColor: "#12151A",
     },
 
     ios: {
@@ -63,7 +63,7 @@ export default function ({ config }: ConfigContext): ExpoConfig {
       package: "com.domniea.avcallbutton",
       adaptiveIcon: {
         foregroundImage: "./assets/adaptive-icon.png",
-        backgroundColor: "#ffffff",
+        backgroundColor: "#12151A",
       },
       edgeToEdgeEnabled: true,
       predictiveBackGestureEnabled: false,

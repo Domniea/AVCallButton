@@ -111,14 +111,37 @@ Structured per-room session grids are **high effort / low reliability** for many
 | **2. Schedule link** | URL to Sheet / conf site / EMS — client updates elsewhere, app just opens it | Very low | With #1 |
 | **3. Manual room activity** | Op taps: Setting up · Ready · In session · On break · On hold · Finished — **no schedule required** | Low | Strong candidate before structured schedules |
 | **4. Structured sessions** | Start/end, titles, presenters per room | Medium | Only when a segment of customers demand it |
-| **5. AI extract from packet** | Upload master PDF → propose rooms/sessions → PM confirms | Medium–high | Later differentiator |
+| **5. AI combine + divvy** | Ingest master packet(s) / multi-room schedules → propose per-room slices → human confirms | Medium–high | **Major later differentiator** (see below) |
 | **6. Live sync from external EMS** | Auto pull | High | Park |
+
+### Level 5 — Schedule AI Lambda (combine + divvy)
+
+**Pain:** Corporate AV rarely gets clean per-room agendas. PMs dump a master show flow, conf app PDF, BEO stack, or “here’s everything.” Techs need **only their room’s day**, not the whole binder. Manual split is slow and drifts when the packet updates.
+
+**Job:** A backend job (Lambda-shaped) that:
+
+1. **Ingests** one or more schedule sources already in the event (uploaded PDFs, links-as-files, later Sheets/EMS exports)
+2. **Combines** them into a single proposed timeline (dedupe / conflict flags)
+3. **Divvies** sessions onto `EventRoom`s (and optionally zones) by room name / aliases
+4. **Runs at event start and/or daily** (multi-day shows: “today’s slice” per room)
+5. **Never auto-publishes** — PM/lead **confirms** (or edits) before room apps see structured sessions
+
+Fits the guiding principle: techs get useful room schedules **without** forcing PMs to re-key a grid they don’t have. Packet in → propose → confirm → per-room view.
+
+**Sellable angle:** competitors often stop at “upload a PDF to the room” or full EMS sync. Combine-all + daily divvy + confirm is rare and production-native.
+
+**Explicit constraints**
+
+- Core call loop still works with **zero** schedule AI  
+- Bad extractions must be easy to reject; rooms keep Level 1–3 fallbacks  
+- Cost/latency: batch job, not on every guest QR  
+- Org/paid candidate later (compute + value) — free tier can stay docs/links only  
 
 ### Why manual activity status is valuable early
 
 Even with zero agenda data, an in-room op can signal **In session** vs **On break**. That can later feed floater hints (“Ballroom 204 on break — good time to fix audio”) without anyone uploading a show flow.
 
-Complements “next break” style alerts **without** owning the conference schedule.
+Complements “next break” style alerts **without** owning the conference schedule. After Level 5 exists, activity status can still override or annotate AI sessions when the real room diverges.
 
 ### “My assigned room” sketch (concept)
 
@@ -158,10 +181,12 @@ Sell the **simple deploy**: coverage + QR + pushes. Layer schedule/status for te
 | 2026-11 | Prefer designated file + URL + manual activity before session grids / AI |
 | 2026-11 | Claim/Pass one model; in-room solo ops get Resolve-first / soft-hide or auto-claim |
 | 2026-11 | Checklists optional; never block show deploy on PM data entry |
+| 2026-12 | Schedule AI = combine + divvy (event start and/or daily) with human confirm — major differentiator; still after Levels 1–3 |
 
 ## Status
 
 - [ ] Designated schedule file + schedule URL on room  
 - [ ] Manual room activity status (op-tapped)  
 - [ ] Soft Claim UX for solo room coverage (with Claim/Pass P0)  
-- [ ] Structured sessions / AI extract — parked until demand  
+- [ ] Structured sessions — when demand  
+- [ ] Schedule AI Lambda (combine + divvy + confirm; event/daily) — parked until Levels 1–3 prove out  

@@ -3,6 +3,44 @@ import { withRetry } from "./retry";
 
 export type FileBucket = "UPLOADS" | "GENERATED";
 export type FileStatus = "PENDING" | "READY";
+export type RoomFileCategory = "SCHEDULE" | "REFERENCE" | "OTHER";
+
+export const ROOM_FILE_CATEGORIES: readonly RoomFileCategory[] = [
+  "SCHEDULE",
+  "REFERENCE",
+  "OTHER",
+] as const;
+
+export function roomFileCategoryLabel(category: RoomFileCategory): string {
+  switch (category) {
+    case "SCHEDULE":
+      return "Schedule";
+    case "REFERENCE":
+      return "Reference";
+    case "OTHER":
+      return "Other";
+  }
+}
+
+export function roomFileCategoryHint(category: RoomFileCategory): string {
+  switch (category) {
+    case "SCHEDULE":
+      return "Day sheets and agenda photos";
+    case "REFERENCE":
+      return "Floor plans, diagrams, packets";
+    case "OTHER":
+      return "Everything else";
+  }
+}
+
+export function normalizeRoomFileCategory(
+  value: string | null | undefined,
+): RoomFileCategory {
+  if (value === "SCHEDULE" || value === "REFERENCE" || value === "OTHER") {
+    return value;
+  }
+  return "OTHER";
+}
 
 export type StoredFile = {
   id: string;
@@ -10,6 +48,7 @@ export type StoredFile = {
   eventId: string | null;
   roomId: string | null;
   bucket: FileBucket;
+  category: RoomFileCategory;
   originalName: string;
   contentType: string;
   sizeBytes: number | null;
@@ -23,6 +62,7 @@ export type RequestRoomFileUploadInput = {
   originalName: string;
   contentType: string;
   sizeBytes: number;
+  category?: RoomFileCategory;
 };
 
 export type RequestRoomFileUploadResponse = {
@@ -39,6 +79,13 @@ export type RoomFileDownloadResponse = {
   contentType: string;
 };
 
+function withNormalizedCategory(file: StoredFile): StoredFile {
+  return {
+    ...file,
+    category: normalizeRoomFileCategory(file.category),
+  };
+}
+
 export async function listRoomFiles(
   token: string,
   eventId: string,
@@ -50,7 +97,9 @@ export async function listRoomFiles(
       `/events/${eventId}/rooms/${roomId}/files`,
       { headers: { Authorization: `Bearer ${token}` } },
     );
-    return res.data;
+    return {
+      files: res.data.files.map(withNormalizedCategory),
+    };
   });
 }
 
@@ -80,7 +129,10 @@ export async function requestRoomFileUpload(
     data,
     { headers: { Authorization: `Bearer ${token}` } },
   );
-  return res.data;
+  return {
+    ...res.data,
+    file: withNormalizedCategory(res.data.file),
+  };
 }
 
 export async function completeRoomFileUpload(
@@ -95,7 +147,7 @@ export async function completeRoomFileUpload(
     {},
     { headers: { Authorization: `Bearer ${token}` } },
   );
-  return res.data;
+  return { file: withNormalizedCategory(res.data.file) };
 }
 
 export async function deleteRoomFile(
@@ -145,5 +197,5 @@ export async function uploadRoomDocument(
     roomId,
     pending.id,
   );
-  return ready;
+  return withNormalizedCategory(ready);
 }

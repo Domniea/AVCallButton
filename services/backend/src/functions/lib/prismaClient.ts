@@ -15,6 +15,7 @@ export const MembershipType = prismaPackage.MembershipType;
 export const ChatThreadType = prismaPackage.ChatThreadType;
 export const FileBucket = prismaPackage.FileBucket;
 export const FileStatus = prismaPackage.FileStatus;
+export const RoomFileCategory = prismaPackage.RoomFileCategory;
 export const AlertStatus = prismaPackage.AlertStatus;
 export const AlertPriority = prismaPackage.AlertPriority;
 

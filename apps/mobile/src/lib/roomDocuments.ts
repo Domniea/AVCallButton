@@ -10,6 +10,7 @@ import {
   completeRoomFileUpload,
   getRoomFileDownloadUrl,
   requestRoomFileUpload,
+  type RoomFileCategory,
   type StoredFile,
 } from "@av/store";
 
@@ -146,6 +147,7 @@ async function uploadLocalFile(
   eventId: string,
   roomId: string,
   picked: PickedLocalFile,
+  category: RoomFileCategory,
 ): Promise<StoredFile> {
   const contentType = resolveContentType(picked.originalName, picked.contentType);
   // Measure from the on-disk file so complete() can verify S3 ContentLength.
@@ -159,6 +161,7 @@ async function uploadLocalFile(
       originalName: picked.originalName,
       contentType,
       sizeBytes,
+      category,
     },
   );
 
@@ -262,11 +265,12 @@ export async function pickAndUploadRoomDocument(
   eventId: string,
   roomId: string,
   source: RoomDocumentSource = "files",
+  category: RoomFileCategory = "OTHER",
 ): Promise<StoredFile | null> {
   const picked =
     source === "files" ? await pickFromFiles() : await pickFromImage(source);
   if (!picked) return null;
-  return uploadLocalFile(token, eventId, roomId, picked);
+  return uploadLocalFile(token, eventId, roomId, picked, category);
 }
 
 function roomDocsCacheDir(): Directory {

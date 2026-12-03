@@ -354,7 +354,7 @@ export function EventAlertList({
     <BaseCard title="Alerts" titleAlign="start" variant="elevated">
       <Text fontSize="sm" color={muted} mb={2}>
         Active requests across rooms. Claim, backup, or resolve here — open a
-        room for docs and schematics.
+        room for documents and coverage.
       </Text>
 
       <HStack space={1} mb={2} p={1} borderRadius="lg" bg={bg}>

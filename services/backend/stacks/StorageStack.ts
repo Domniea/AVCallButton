@@ -18,7 +18,7 @@ const UPLOAD_CORS = [
 /**
  * S3 buckets for private storage.
  *
- * - Uploads: user files (room docs/schematics, later avatars)
+ * - Uploads: user files (room documents by category, avatars)
  * - Generated: app-created files (QR packs, device configs, exports)
  */
 export function StorageStack({ stack, app }: StackContext) {

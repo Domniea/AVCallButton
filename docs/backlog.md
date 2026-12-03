@@ -121,9 +121,17 @@ If coverage exists for a room (room or zone assignee), consider **defaulting** l
 
 With Claim/Pass: if effective coverage for the room is a single tech (typical in-room op), auto-claim on open or hide Claim — Resolve + Pass only. See [`in-room-ops.md`](./in-room-ops.md).
 
-### P2 — Designated schedule file + schedule URL
+### P2 — Schedule bucket + schedule URL (partial)
 
-Mark a room doc (or event master) as the schedule; optional external link. Surface on room / “my room” — **no structured session grid**. PM reuses files they already have.
+Room documents now use purpose buckets: **Schedule / Reference / Other**.  
+Still open: optional external schedule URL; pin/replace “today’s schedule”; surface on “my room”. **No structured session grid.** PM reuses files they already have.
+
+**Acceptance**
+
+- [x] `RoomFileCategory` on File (`SCHEDULE` | `REFERENCE` | `OTHER`, default OTHER)  
+- [x] Upload accepts category; mobile + web Documents UI grouped by bucket  
+- [ ] Optional schedule URL on room  
+- [ ] Pin / replace today’s schedule (morning re-upload)
 
 ### P2 — Manual room activity status
 
@@ -162,6 +170,7 @@ After role chooser: attendee path gets categories (AV / lights / furniture / tem
 | 2026-11 | One room QR; first screen chooses PRESENTER vs ATTENDEE (no second sticker) |
 | 2026-11 | In-room ops: no required structured schedules; file/URL + manual activity first ([`in-room-ops.md`](./in-room-ops.md)) |
 | 2026-11 | Claim UI softens when solo; Need backup always available |
+| 2026-12 | Room docs: Schedule / Reference / Other buckets (AI schedule extraction later) |
 
 ## Status
 
@@ -176,7 +185,7 @@ After role chooser: attendee path gets categories (AV / lights / furniture / tem
 - [x] P1 Push deep link (alert → room detail; chat → thread)  
 - [ ] P1 Smarter lead defaults (after mute learns from real use)  
 - [ ] P2 Auto-claim / hide Claim for solo coverage (Need backup still shown)  
-- [ ] P2 Schedule file + URL  
+- [ ] P2 Schedule bucket polish (URL + pin/replace)  
 - [ ] P2 Manual room activity status  
 - [ ] P2 Post-event metrics  
 - [ ] P2 Attendee category routing  

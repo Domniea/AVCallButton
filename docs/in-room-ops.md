@@ -107,7 +107,7 @@ Structured per-room session grids are **high effort / low reliability** for many
 
 | Level | What | Effort | When |
 | --- | --- | --- | --- |
-| **1. Designated schedule file** | Mark one room document (or event master doc) as “the schedule”; surface on room / “my room” UI | Very low | Soon after docs feel solid |
+| **1. Schedule document bucket** | Room docs: Schedule / Reference / Other; later pin URL + “today’s schedule”; surface on room / “my room” | Very low | Buckets shipped; URL/pin next |
 | **2. Schedule link** | URL to Sheet / conf site / EMS — client updates elsewhere, app just opens it | Very low | With #1 |
 | **3. Manual room activity** | Op taps: Setting up · Ready · In session · On break · On hold · Finished — **no schedule required** | Low | Strong candidate before structured schedules |
 | **4. Structured sessions** | Start/end, titles, presenters per room | Medium | Only when a segment of customers demand it |

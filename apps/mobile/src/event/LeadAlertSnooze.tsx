@@ -100,18 +100,24 @@ export function useLeadAlertSnooze(eventId: string, enabled = true) {
       {
         key: "1h",
         label: "Snooze 1 hour",
+        subtitle: "Quiet lead-only pushes for the next hour",
+        icon: "time-outline" as const,
         isDisabled: busy,
         onPress: () => void applyMute(muteUntilForPreset("1h").toISOString()),
       },
       {
         key: "4h",
         label: "Snooze 4 hours",
+        subtitle: "Through the next block of the show",
+        icon: "timer-outline" as const,
         isDisabled: busy,
         onPress: () => void applyMute(muteUntilForPreset("4h").toISOString()),
       },
       {
         key: "day",
         label: "Snooze rest of day",
+        subtitle: "Until local midnight",
+        icon: "moon-outline" as const,
         isDisabled: busy,
         onPress: () => void applyMute(muteUntilForPreset("day").toISOString()),
       },
@@ -120,6 +126,8 @@ export function useLeadAlertSnooze(eventId: string, enabled = true) {
       items.push({
         key: "clear",
         label: "Turn alerts back on",
+        subtitle: `Muted until ${formatMuteUntil(activeMute)}`,
+        icon: "notifications-outline" as const,
         isDisabled: busy,
         onPress: () => void applyMute(null),
       });
@@ -189,8 +197,10 @@ export function useLeadAlertSnooze(eventId: string, enabled = true) {
     <BaseBottomSheet
       isOpen={sheetOpen}
       onClose={() => setSheetOpen(false)}
-      title="Snooze lead alert pushes"
-      subtitle="Pauses guest-help buzzes you only get as lead. Room/zone coverage and Need backup still notify you. Board stays live."
+      title="Snooze lead alerts"
+      subtitle="Pauses guest-help buzzes you only get as lead. Coverage and Need backup still notify you."
+      variant="chooser"
+      showCancel={false}
       items={sheetItems}
     />
   );

@@ -36,6 +36,8 @@ export function AlertActionsSheet({
       rows.push({
         key: "claim",
         label: "Claim",
+        subtitle: "Take ownership so others know you’re on it",
+        icon: "hand-left-outline" as const,
         isDisabled: busy,
         onPress: () => onClaim(target.id),
       });
@@ -43,12 +45,16 @@ export function AlertActionsSheet({
     rows.push({
       key: "backup",
       label: target.backupAgain ? "Backup again" : "Need backup",
+      subtitle: "Page coverage peers and event leads",
+      icon: "people-outline" as const,
       isDisabled: busy,
       onPress: () => onBackup(target.id),
     });
     rows.push({
       key: "resolve",
       label: "Resolve",
+      subtitle: "Mark this request done",
+      icon: "checkmark-circle-outline" as const,
       isDisabled: busy,
       onPress: () => onResolve(target.id),
     });
@@ -56,6 +62,8 @@ export function AlertActionsSheet({
       rows.push({
         key: "open",
         label: "Room docs & coverage",
+        subtitle: "Schematics, files, and who’s assigned",
+        icon: "folder-open-outline" as const,
         isDisabled: busy,
         onPress: () => onOpenRoom(target.id),
       });
@@ -69,6 +77,8 @@ export function AlertActionsSheet({
       onClose={onClose}
       title={target?.roomName ? `Alert · ${target.roomName}` : "Alert actions"}
       subtitle="Claim takes ownership. Need backup pages peers and leads."
+      variant="chooser"
+      showCancel={false}
       items={items}
     />
   );

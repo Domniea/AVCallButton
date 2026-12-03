@@ -1,18 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, ScrollView } from "react-native";
+import { Alert } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { HStack, Text, VStack } from "../../../components/ui/layout";
+import { Text, VStack } from "../../../components/ui/layout";
 import { useFocusEffect, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
 import { useSelector } from "react-redux";
 import { fetchAuthSession } from "aws-amplify/auth";
 
-import type { RootState, StoredFile } from "@av/store";
+import type { RoomFileCategory, RootState, StoredFile } from "@av/store";
 import {
   deleteRoomFile,
   fetchEventsThunk,
   hasPermissionForRank,
   listRoomFiles,
+  normalizeRoomFileCategory,
+  ROOM_FILE_CATEGORIES,
+  roomFileCategoryHint,
+  roomFileCategoryLabel,
 } from "@av/store";
 
 import { BaseBottomSheet } from "../../../components/BaseBottomSheet";
@@ -82,8 +86,10 @@ export default function RoomDetailScreen() {
   const { workspaceId, eventId, roomId } = route.params;
   const { muted, text, primary } = useThemeColors();
   const [assignCoverageModalOpen, setAssignCoverageModalOpen] = useState(false);
-  const [docsMenuOpen, setDocsMenuOpen] = useState(false);
   const [docsSheetOpen, setDocsSheetOpen] = useState(false);
+  const [docsSheetCategory, setDocsSheetCategory] =
+    useState<RoomFileCategory>("REFERENCE");
+  const [docsSheetMode, setDocsSheetMode] = useState<"browse" | "add">("browse");
   const [files, setFiles] = useState<StoredFile[]>([]);
   const [filesLoading, setFilesLoading] = useState(true);
   const [filesError, setFilesError] = useState<string | null>(null);
@@ -174,12 +180,11 @@ export default function RoomDetailScreen() {
   );
 
   const handleUpload = useCallback(
-    async (source: RoomDocumentSource) => {
-      setDocsMenuOpen(false);
-      setDocsSheetOpen(false);
+    async (source: RoomDocumentSource, category: RoomFileCategory) => {
       setFilesError(null);
-      // Let the action sheet finish dismissing before presenting a system picker.
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      setDocsSheetMode("browse");
+      // Let the sheet settle before presenting a system picker.
+      await new Promise((resolve) => setTimeout(resolve, 280));
       setUploading(true);
       try {
         const session = await fetchAuthSession();
@@ -190,6 +195,7 @@ export default function RoomDetailScreen() {
           eventId,
           roomId,
           source,
+          category,
         );
         if (uploaded) await loadFiles();
       } catch (err) {
@@ -201,9 +207,16 @@ export default function RoomDetailScreen() {
     [eventId, loadFiles, roomId],
   );
 
+  const openDocsCategory = useCallback((category: RoomFileCategory) => {
+    setDocsSheetCategory(category);
+    setDocsSheetMode("browse");
+    setDocsSheetOpen(true);
+  }, []);
+
   const handlePreview = useCallback(
     async (fileId: string) => {
       setDocsSheetOpen(false);
+      setDocsSheetMode("browse");
       setFilesError(null);
       // Let the sheet dismiss before presenting Quick Look / the system viewer.
       await new Promise((resolve) => setTimeout(resolve, 300));
@@ -251,7 +264,7 @@ export default function RoomDetailScreen() {
     (file: StoredFile) => {
       Alert.alert(
         "Delete document?",
-        `Remove “${file.originalName}” from this room packet? This can’t be undone.`,
+        `Remove “${file.originalName}” from this room’s documents? This can’t be undone.`,
         [
           { text: "Cancel", style: "cancel" },
           {
@@ -281,11 +294,24 @@ export default function RoomDetailScreen() {
     [eventId, roomId],
   );
 
-  const documentsSummary = useMemo(() => {
-    if (filesLoading && files.length === 0) return "Loading documents…";
-    if (files.length === 0) return "No documents yet.";
-    return `${files.length} file${files.length === 1 ? "" : "s"} in this room packet.`;
-  }, [files.length, filesLoading]);
+  const filesByCategory = useMemo(() => {
+    const grouped: Record<RoomFileCategory, StoredFile[]> = {
+      SCHEDULE: [],
+      REFERENCE: [],
+      OTHER: [],
+    };
+    for (const file of files) {
+      grouped[normalizeRoomFileCategory(file.category)].push(file);
+    }
+    return grouped;
+  }, [files]);
+
+  const activeDocsFiles = filesByCategory[docsSheetCategory];
+  const docsBusy =
+    uploading ||
+    Boolean(openingFileId) ||
+    Boolean(sharingFileId) ||
+    Boolean(deletingFileId);
 
   if (authStatus === "idle" || authStatus === "loading") {
     return <LoadingScreen message="Checking session…" />;
@@ -383,22 +409,10 @@ export default function RoomDetailScreen() {
           </BaseCard>
         ) : null}
 
-        <BaseCard
-          title="Documents & schematics"
-          titleAlign="start"
-          variant="outline"
-        >
+        <BaseCard title="Documents" titleAlign="start" variant="outline">
           <VStack space={3}>
             <Text fontSize="sm" color={muted}>
-              Floor plans, rack diagrams, and other reference files for this
-              room. Open the packet to browse or preview files in-app.
-            </Text>
-
-            <Text fontSize="sm" color={text}>
-              {documentsSummary}
-              {files.length === 0 && canUploadFiles && !filesLoading
-                ? " Upload a file to get started."
-                : ""}
+              Schedule, reference, and other room files.
             </Text>
 
             {filesError ? (
@@ -415,23 +429,19 @@ export default function RoomDetailScreen() {
               </VStack>
             ) : null}
 
-            {files.length > 0 || canUploadFiles ? (
-              <BaseButton
-                title={
-                  uploading
-                    ? "Uploading…"
-                    : openingFileId
-                      ? "Opening…"
-                      : files.length > 0
-                        ? `Documents (${files.length})`
-                        : "Documents"
-                }
-                variety="tertiary"
-                btnWidth="auto"
-                isDisabled={uploading || Boolean(openingFileId)}
-                onPress={() => setDocsMenuOpen(true)}
-              />
-            ) : null}
+            <BaseButton
+              title={
+                filesLoading
+                  ? "Loading…"
+                  : files.length > 0
+                    ? `Browse documents (${files.length})`
+                    : "Browse documents"
+              }
+              variety="tertiary"
+              btnWidth="auto"
+              isDisabled={filesLoading}
+              onPress={() => openDocsCategory("REFERENCE")}
+            />
           </VStack>
         </BaseCard>
 
@@ -473,107 +483,104 @@ export default function RoomDetailScreen() {
       />
 
       <BaseBottomSheet
-        isOpen={docsMenuOpen}
-        onClose={() => setDocsMenuOpen(false)}
-        title="Documents"
-        subtitle="Room packet and uploads"
-        items={[
-          ...(files.length > 0
-            ? [
-                {
-                  key: "packet",
-                  label: `View packet (${files.length})`,
-                  isDisabled: uploading || Boolean(openingFileId),
-                  onPress: () => {
-                    setTimeout(() => setDocsSheetOpen(true), 250);
-                  },
-                },
-              ]
-            : []),
-          ...(canUploadFiles
+        isOpen={docsSheetOpen}
+        onClose={() => {
+          setDocsSheetOpen(false);
+          setDocsSheetMode("browse");
+        }}
+        title={
+          docsSheetMode === "add"
+            ? `Add to ${roomFileCategoryLabel(docsSheetCategory)}`
+            : "Documents"
+        }
+        subtitle={roomFileCategoryHint(docsSheetCategory)}
+        showCancel={false}
+        segments={
+          docsSheetMode === "browse"
+            ? ROOM_FILE_CATEGORIES.map((category) => ({
+                key: category,
+                label: roomFileCategoryLabel(category),
+              }))
+            : undefined
+        }
+        selectedSegment={docsSheetCategory}
+        onSegmentChange={(key) =>
+          setDocsSheetCategory(normalizeRoomFileCategory(key))
+        }
+        variant={docsSheetMode === "add" ? "chooser" : "menu"}
+        items={
+          docsSheetMode === "add"
             ? [
                 {
                   key: "camera",
                   label: "Take photo",
-                  isDisabled: uploading,
-                  onPress: () => {
-                    void handleUpload("camera");
-                  },
+                  subtitle: "Capture a page or diagram",
+                  icon: "camera-outline",
+                  isDisabled: docsBusy,
+                  onPress: () =>
+                    void handleUpload("camera", docsSheetCategory),
                 },
                 {
                   key: "library",
                   label: "Photo library",
-                  isDisabled: uploading,
-                  onPress: () => {
-                    void handleUpload("library");
-                  },
+                  subtitle: "Choose an existing image",
+                  icon: "images-outline",
+                  isDisabled: docsBusy,
+                  onPress: () =>
+                    void handleUpload("library", docsSheetCategory),
                 },
                 {
                   key: "files",
                   label: "Browse files",
-                  isDisabled: uploading,
-                  onPress: () => {
-                    void handleUpload("files");
-                  },
+                  subtitle: "PDF, Office, or other docs",
+                  icon: "folder-outline",
+                  isDisabled: docsBusy,
+                  onPress: () =>
+                    void handleUpload("files", docsSheetCategory),
                 },
               ]
-            : []),
-        ]}
-      />
-
-      <BaseBottomSheet
-        isOpen={docsSheetOpen}
-        onClose={() => setDocsSheetOpen(false)}
-        title={`Room packet · ${files.length}`}
-        showCancel
-        cancelLabel="Close"
+            : undefined
+        }
+        closeOnItemPress={false}
+        footer={
+          canUploadFiles ? (
+            <BaseButton
+              title={
+                docsSheetMode === "add"
+                  ? "Back to files"
+                  : uploading
+                    ? "Uploading…"
+                    : "Add file"
+              }
+              variety={docsSheetMode === "add" ? "secondary" : "primary"}
+              isDisabled={docsBusy && docsSheetMode === "browse"}
+              onPress={() =>
+                setDocsSheetMode((mode) =>
+                  mode === "add" ? "browse" : "add",
+                )
+              }
+            />
+          ) : undefined
+        }
       >
-        <ScrollView
-          style={{ width: "100%", maxHeight: 420 }}
-          contentContainerStyle={{ paddingBottom: 8 }}
-        >
-          <VStack space={2} px={4} pb={2}>
-            <Text fontSize="xs" color={muted} textAlign="center">
+        {docsSheetMode === "browse" ? (
+          <VStack space={2}>
+            <Text fontSize="xs" color={muted}>
               Tap to view · long-press to share
               {canUploadFiles ? " · swipe left to delete" : ""}
             </Text>
-            {canUploadFiles ? (
-              <HStack space={2} flexWrap="wrap" justifyContent="center">
-                <BaseButton
-                  title={uploading ? "Uploading…" : "Take photo"}
-                  variety="tertiary"
-                  btnWidth="auto"
-                  isDisabled={
-                    uploading ||
-                    Boolean(openingFileId) ||
-                    Boolean(sharingFileId) ||
-                    Boolean(deletingFileId)
-                  }
-                  onPress={() => void handleUpload("camera")}
-                />
-                <BaseButton
-                  title="Photo library"
-                  variety="tertiary"
-                  btnWidth="auto"
-                  isDisabled={
-                    uploading ||
-                    Boolean(openingFileId) ||
-                    Boolean(sharingFileId) ||
-                    Boolean(deletingFileId)
-                  }
-                  onPress={() => void handleUpload("library")}
-                />
-              </HStack>
+            {!filesLoading && activeDocsFiles.length === 0 ? (
+              <Text fontSize="sm" color={muted}>
+                {docsSheetCategory === "SCHEDULE"
+                  ? "No schedule yet. Upload a day sheet or agenda photo when ready."
+                  : "Nothing here yet."}
+              </Text>
             ) : null}
-            {files.map((file) => {
+            {activeDocsFiles.map((file) => {
               const isOpening = openingFileId === file.id;
               const isSharing = sharingFileId === file.id;
               const isDeleting = deletingFileId === file.id;
               const rowBusy = isOpening || isSharing || isDeleting;
-              const anyBusy =
-                Boolean(openingFileId) ||
-                Boolean(sharingFileId) ||
-                Boolean(deletingFileId);
               const icon = fileTypeIcon(file.contentType, file.originalName);
 
               const row = (
@@ -586,10 +593,10 @@ export default function RoomDetailScreen() {
                     <Ionicons name={icon} size={22} color={primary} />
                   }
                   onPress={
-                    anyBusy ? undefined : () => void handlePreview(file.id)
+                    docsBusy ? undefined : () => void handlePreview(file.id)
                   }
                   onLongPress={
-                    anyBusy ? undefined : () => void handleShare(file)
+                    docsBusy ? undefined : () => void handleShare(file)
                   }
                 />
               );
@@ -601,7 +608,7 @@ export default function RoomDetailScreen() {
               return (
                 <SwipeDeleteRow
                   key={file.id}
-                  disabled={anyBusy}
+                  disabled={docsBusy}
                   onDelete={() => handleDelete(file)}
                 >
                   {row}
@@ -609,7 +616,7 @@ export default function RoomDetailScreen() {
               );
             })}
           </VStack>
-        </ScrollView>
+        ) : null}
       </BaseBottomSheet>
     </>
   );

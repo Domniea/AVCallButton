@@ -77,6 +77,13 @@ enum FileStatus {
   READY
 }
 
+/// Purpose bucket for room documents (schedule AI later; reference vs catch-all now).
+enum RoomFileCategory {
+  SCHEDULE
+  REFERENCE
+  OTHER
+}
+
 model Workspace {
   id        String   @id @default(uuid())
   name      String
@@ -451,19 +458,21 @@ model UserProfile {
 /// Metadata for an S3 object. Bytes live in S3; this row is what the app lists/authz against.
 /// Room docs set workspaceId + eventId + roomId; event packs omit roomId; avatars can omit both.
 model File {
-  id           String     @id @default(uuid())
+  id           String           @id @default(uuid())
   workspaceId  String
   eventId      String?
   roomId       String?
   bucket       FileBucket
+  /// Room-doc purpose; unused / OTHER for avatars and non-room files.
+  category     RoomFileCategory @default(OTHER)
   key          String
   originalName String
   contentType  String
   sizeBytes    Int?
-  status       FileStatus @default(PENDING)
+  status       FileStatus       @default(PENDING)
   uploadedBy   String
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
 
   workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   event     Event?     @relation(fields: [eventId], references: [id], onDelete: Cascade)
@@ -473,5 +482,6 @@ model File {
   @@index([workspaceId])
   @@index([eventId, createdAt])
   @@index([roomId, createdAt])
+  @@index([roomId, category, createdAt])
   @@index([uploadedBy])
 }

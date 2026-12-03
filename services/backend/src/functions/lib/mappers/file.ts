@@ -7,6 +7,7 @@ export function fileToApi(file: File) {
     eventId: file.eventId,
     roomId: file.roomId,
     bucket: file.bucket,
+    category: file.category,
     originalName: file.originalName,
     contentType: file.contentType,
     sizeBytes: file.sizeBytes,

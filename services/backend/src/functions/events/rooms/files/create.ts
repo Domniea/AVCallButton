@@ -4,6 +4,7 @@ import type { APIGatewayProxyHandlerV2WithJWTAuthorizer } from "aws-lambda";
 import { authorize } from "../../../lib/authorization";
 import {
   isAllowedContentType,
+  parseRoomFileCategory,
   parseSizeBytes,
   roomFileKey,
   sanitizeOriginalName,
@@ -58,6 +59,8 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
     const sizeBytes = parseSizeBytes(body.sizeBytes);
     if (sizeBytes == null) return badRequest("Invalid sizeBytes");
 
+    const category = parseRoomFileCategory(body.category);
+
     const room = await prisma.eventRoom.findFirst({
       where: { id: roomId, eventId },
       include: { event: { select: { workspaceId: true } } },
@@ -82,6 +85,7 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
         eventId,
         roomId,
         bucket: FileBucket.UPLOADS,
+        category,
         key,
         originalName,
         contentType,

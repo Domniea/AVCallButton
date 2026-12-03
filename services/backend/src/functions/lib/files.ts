@@ -31,6 +31,20 @@ export function isAllowedContentType(value: string): boolean {
   return ALLOWED_CONTENT_TYPES.has(value);
 }
 
+const ROOM_FILE_CATEGORIES = new Set(["SCHEDULE", "REFERENCE", "OTHER"]);
+
+/** Room document purpose bucket; defaults to OTHER when omitted. */
+export function parseRoomFileCategory(
+  value: unknown,
+): "SCHEDULE" | "REFERENCE" | "OTHER" {
+  if (typeof value !== "string") return "OTHER";
+  const normalized = value.trim().toUpperCase();
+  if (ROOM_FILE_CATEGORIES.has(normalized)) {
+    return normalized as "SCHEDULE" | "REFERENCE" | "OTHER";
+  }
+  return "OTHER";
+}
+
 export function isAllowedAvatarContentType(value: string): boolean {
   return ALLOWED_AVATAR_CONTENT_TYPES.has(value);
 }

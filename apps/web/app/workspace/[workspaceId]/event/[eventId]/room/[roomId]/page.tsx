@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
@@ -8,7 +8,11 @@ import { Badge, Box, Grid, HStack, Text, VStack } from "@chakra-ui/react";
 import { fetchAuthSession } from "aws-amplify/auth";
 
 import type { AppDispatch, RootState } from "@av/store";
-import type { RosterAssignment, StoredFile } from "@av/store";
+import type {
+  RoomFileCategory,
+  RosterAssignment,
+  StoredFile,
+} from "@av/store";
 import {
   fetchEventsThunk,
   fetchRosterThunk,
@@ -18,7 +22,11 @@ import {
   getRoomFileDownloadUrl,
   hasPermissionForRank,
   listRoomFiles,
+  normalizeRoomFileCategory,
   removeRoomCoverage,
+  ROOM_FILE_CATEGORIES,
+  roomFileCategoryHint,
+  roomFileCategoryLabel,
   uploadRoomDocument,
   type RoomCoverage,
 } from "@av/store";
@@ -111,6 +119,7 @@ export default function RoomDetailPage() {
   const [openingFileId, setOpeningFileId] = useState<string | null>(null);
   const [deletingFileId, setDeletingFileId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadCategoryRef = useRef<RoomFileCategory>("OTHER");
 
   const authStatus = useSelector((state: RootState) => state.auth.status);
   const workspaces = useSelector(
@@ -229,6 +238,23 @@ export default function RoomDetailPage() {
     void loadFiles();
   }, [loadCoverage, loadFiles, room]);
 
+  const filesByCategory = useMemo(() => {
+    const grouped: Record<RoomFileCategory, StoredFile[]> = {
+      SCHEDULE: [],
+      REFERENCE: [],
+      OTHER: [],
+    };
+    for (const file of files) {
+      grouped[normalizeRoomFileCategory(file.category)].push(file);
+    }
+    return grouped;
+  }, [files]);
+
+  const startUpload = useCallback((category: RoomFileCategory) => {
+    uploadCategoryRef.current = category;
+    fileInputRef.current?.click();
+  }, []);
+
   const handleFileSelected = useCallback(
     async (selected: File | undefined) => {
       if (!selected) return;
@@ -246,6 +272,7 @@ export default function RoomDetailPage() {
             originalName: selected.name,
             contentType: selected.type || "application/octet-stream",
             sizeBytes: selected.size,
+            category: uploadCategoryRef.current,
           },
           selected,
         );
@@ -537,100 +564,120 @@ export default function RoomDetailPage() {
             </VStack>
           </BaseCard>
 
-          <BaseCard
-            title="Documents & schematics"
-            titleAlign="start"
-            variant="elevated"
-          >
-            <VStack align="stretch" gap={3}>
-              <HStack justify="space-between" align="center" flexWrap="wrap" gap={2}>
-                <Text fontSize="sm" color="gray.500">
-                  Floor plans, rack diagrams, and other reference files for this
-                  room.
-                </Text>
-                {canUploadFiles ? (
-                  <>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".pdf,.txt,.zip,image/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
-                      style={{ display: "none" }}
-                      onChange={(e) => void handleFileSelected(e.target.files?.[0])}
-                    />
-                    <BaseButton
-                      variety="tertiary"
-                      title={uploading ? "Uploading…" : "Upload file"}
-                      btnWidth="auto"
-                      disabled={uploading}
-                      onClick={() => fileInputRef.current?.click()}
-                    />
-                  </>
-                ) : null}
-              </HStack>
-              {filesLoading ? (
-                <Text fontSize="sm" color="gray.500">
-                  Loading documents…
-                </Text>
-              ) : files.length === 0 ? (
-                <Text fontSize="sm" color="gray.500">
-                  No documents yet.
-                  {canUploadFiles ? " Upload a file to get started." : ""}
-                </Text>
-              ) : (
-                <VStack align="stretch" gap={2}>
-                  {files.map((file) => {
-                    const isOpening = openingFileId === file.id;
-                    const isDeleting = deletingFileId === file.id;
-                    const busy = Boolean(openingFileId) || Boolean(deletingFileId);
-                    const meta = [formatFileSize(file.sizeBytes), file.contentType]
-                      .filter(Boolean)
-                      .join(" · ");
-                    return (
-                      <HStack
-                        key={file.id}
-                        justify="space-between"
-                        align="center"
-                        gap={2}
-                        py={2}
-                        px={3}
-                        borderWidth={1}
-                        borderColor="cardBorder"
-                        borderRadius="md"
-                        bg="surface"
-                      >
-                        <Box flex={1} minW={0}>
-                          <Text fontSize="sm" color="text" truncate>
-                            {file.originalName}
-                          </Text>
-                          {meta ? (
-                            <Text fontSize="xs" color="gray.500" truncate>
-                              {meta}
-                            </Text>
-                          ) : null}
-                        </Box>
-                        <HStack gap={2}>
-                          <BaseButton
-                            variety="tertiary"
-                            title={isOpening ? "Opening…" : "Open"}
-                            btnWidth="auto"
-                            disabled={busy}
-                            onClick={() => void handleOpenFile(file.id)}
-                          />
-                          {canUploadFiles ? (
-                            <BaseButton
-                              variety="tertiary"
-                              title={isDeleting ? "Deleting…" : "Delete"}
-                              btnWidth="auto"
-                              disabled={busy}
-                              onClick={() => void handleDeleteFile(file)}
-                            />
-                          ) : null}
-                        </HStack>
-                      </HStack>
-                    );
-                  })}
-                </VStack>
-              )}
+          <BaseCard title="Documents" titleAlign="start" variant="elevated">
+            <VStack align="stretch" gap={4}>
+              <Text fontSize="sm" color="gray.500">
+                Room files by purpose — schedule, reference, or other.
+              </Text>
+              {canUploadFiles ? (
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf,.txt,.zip,image/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+                  style={{ display: "none" }}
+                  onChange={(e) => void handleFileSelected(e.target.files?.[0])}
+                />
+              ) : null}
+              {ROOM_FILE_CATEGORIES.map((category) => {
+                const categoryFiles = filesByCategory[category];
+                return (
+                  <VStack key={category} align="stretch" gap={2}>
+                    <HStack
+                      justify="space-between"
+                      align="center"
+                      flexWrap="wrap"
+                      gap={2}
+                    >
+                      <Box>
+                        <Text fontSize="sm" fontWeight="semibold" color="text">
+                          {roomFileCategoryLabel(category)}
+                        </Text>
+                        <Text fontSize="xs" color="gray.500">
+                          {roomFileCategoryHint(category)}
+                        </Text>
+                      </Box>
+                      {canUploadFiles ? (
+                        <BaseButton
+                          variety="tertiary"
+                          title={uploading ? "Uploading…" : "Upload"}
+                          btnWidth="auto"
+                          disabled={uploading}
+                          onClick={() => startUpload(category)}
+                        />
+                      ) : null}
+                    </HStack>
+                    {filesLoading ? (
+                      <Text fontSize="sm" color="gray.500">
+                        Loading…
+                      </Text>
+                    ) : categoryFiles.length === 0 ? (
+                      <Text fontSize="sm" color="gray.500">
+                        {category === "SCHEDULE"
+                          ? "No schedule yet."
+                          : "Nothing here yet."}
+                      </Text>
+                    ) : (
+                      <VStack align="stretch" gap={2}>
+                        {categoryFiles.map((file) => {
+                          const isOpening = openingFileId === file.id;
+                          const isDeleting = deletingFileId === file.id;
+                          const busy =
+                            Boolean(openingFileId) || Boolean(deletingFileId);
+                          const meta = [
+                            formatFileSize(file.sizeBytes),
+                            file.contentType,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ");
+                          return (
+                            <HStack
+                              key={file.id}
+                              justify="space-between"
+                              align="center"
+                              gap={2}
+                              py={2}
+                              px={3}
+                              borderWidth={1}
+                              borderColor="cardBorder"
+                              borderRadius="md"
+                              bg="surface"
+                            >
+                              <Box flex={1} minW={0}>
+                                <Text fontSize="sm" color="text" truncate>
+                                  {file.originalName}
+                                </Text>
+                                {meta ? (
+                                  <Text fontSize="xs" color="gray.500" truncate>
+                                    {meta}
+                                  </Text>
+                                ) : null}
+                              </Box>
+                              <HStack gap={2}>
+                                <BaseButton
+                                  variety="tertiary"
+                                  title={isOpening ? "Opening…" : "Open"}
+                                  btnWidth="auto"
+                                  disabled={busy}
+                                  onClick={() => void handleOpenFile(file.id)}
+                                />
+                                {canUploadFiles ? (
+                                  <BaseButton
+                                    variety="tertiary"
+                                    title={isDeleting ? "Deleting…" : "Delete"}
+                                    btnWidth="auto"
+                                    disabled={busy}
+                                    onClick={() => void handleDeleteFile(file)}
+                                  />
+                                ) : null}
+                              </HStack>
+                            </HStack>
+                          );
+                        })}
+                      </VStack>
+                    )}
+                  </VStack>
+                );
+              })}
             </VStack>
           </BaseCard>
 

@@ -47,6 +47,8 @@ export function ApiEventResourcesStack({ stack }: StackContext) {
       "src/functions/events/rooms/files/download.handler",
     "POST /events/{eventId}/rooms/{roomId}/files/{fileId}/complete":
       "src/functions/events/rooms/files/complete.handler",
+    "DELETE /events/{eventId}/rooms/{roomId}/files/{fileId}":
+      "src/functions/events/rooms/files/delete.handler",
 
     // Room coverage
     "GET /events/{eventId}/rooms/{roomId}/coverage":

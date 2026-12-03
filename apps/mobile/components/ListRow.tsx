@@ -7,6 +7,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useThemeColors } from "../hooks/useThemeColors";
+import { useTokenColor } from "./ui/gluestack";
 import { nativeTheme } from "@av/ui";
 
 interface ListRowProps {
@@ -16,7 +17,16 @@ interface ListRowProps {
   accentColor?: string;
   /** Denser padding/type for board-style lists. */
   compact?: boolean;
+  /**
+   * `solid` = filled control (stands off sheet/surface backgrounds).
+   * `outline` = default bordered card row.
+   */
+  variant?: "outline" | "solid";
+  /** Soften the row while an action is in flight (share/delete/etc.). */
+  dimmed?: boolean;
   onPress?: () => void;
+  onLongPress?: () => void;
+  leftElement?: ReactNode;
   rightElement?: ReactNode;
   children?: ReactNode;
 }
@@ -27,21 +37,31 @@ export function ListRow({
   meta,
   accentColor,
   compact = false,
+  variant = "outline",
+  dimmed = false,
   onPress,
+  onLongPress,
+  leftElement,
   rightElement,
   children,
 }: ListRowProps) {
-  const { surface, text, muted, border } = useThemeColors();
-  const subtle = nativeTheme.shadows.subtle;
+  const { surface, text, muted, border, primary } = useThemeColors();
+  const elevated = useTokenColor("surfaceElevated", "surfaceElevatedDark");
+  const isSolid = variant === "solid";
+  const lift = isSolid ? nativeTheme.shadows.card : nativeTheme.shadows.subtle;
+  const showChevron = Boolean(onPress || onLongPress || isSolid);
 
   const content = (
     <View
       style={[
         styles.row,
-        subtle,
+        isSolid ? styles.rowSolid : null,
+        lift,
         {
-          backgroundColor: surface,
-          borderColor: border,
+          backgroundColor: isSolid ? elevated : surface,
+          borderColor: isSolid ? primary : border,
+          borderWidth: isSolid ? 1.5 : 1,
+          opacity: dimmed ? 0.45 : 1,
         },
       ]}
     >
@@ -55,6 +75,7 @@ export function ListRow({
           { paddingLeft: accentColor ? (compact ? 14 : 20) : compact ? 12 : 16 },
         ]}
       >
+        {leftElement ? <View style={styles.left}>{leftElement}</View> : null}
         <View style={styles.body}>
           <Text
             style={[compact ? styles.titleCompact : styles.title, { color: text }]}
@@ -84,18 +105,26 @@ export function ListRow({
         </View>
 
         {rightElement ??
-          (onPress ? (
-            <Ionicons name="chevron-forward" size={16} color={muted} />
+          (showChevron ? (
+            <Ionicons
+              name="chevron-forward"
+              size={16}
+              color={isSolid ? primary : muted}
+            />
           ) : null)}
       </View>
     </View>
   );
 
-  if (onPress) {
+  if (onPress || onLongPress) {
     return (
       <Pressable
         onPress={onPress}
-        style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}
+        onLongPress={onLongPress}
+        delayLongPress={350}
+        style={({ pressed }) => [
+          { opacity: pressed ? (dimmed ? 0.35 : 0.72) : 1 },
+        ]}
       >
         {content}
       </Pressable>
@@ -110,6 +139,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     overflow: "hidden",
+  },
+  rowSolid: {
+    borderRadius: 14,
   },
   accent: {
     position: "absolute",
@@ -131,6 +163,10 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingRight: 12,
     gap: 8,
+  },
+  left: {
+    justifyContent: "center",
+    alignItems: "center",
   },
   body: {
     flex: 1,

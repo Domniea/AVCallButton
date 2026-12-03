@@ -98,6 +98,20 @@ export async function completeRoomFileUpload(
   return res.data;
 }
 
+export async function deleteRoomFile(
+  token: string,
+  eventId: string,
+  roomId: string,
+  fileId: string,
+): Promise<{ deleted: boolean; fileId: string }> {
+  const api = getApiClient();
+  const res = await api.delete<{ deleted: boolean; fileId: string }>(
+    `/events/${eventId}/rooms/${roomId}/files/${fileId}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return res.data;
+}
+
 /** Body for the S3 PUT — web uses `Blob`/`File`; React Native can pass `Blob` or `ArrayBuffer`. */
 export type RoomUploadBody = Blob | ArrayBuffer;
 

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { VStack } from "../../../components/ui/layout";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigation } from "@react-navigation/native";
@@ -27,6 +27,7 @@ export default function Login() {
   const navigation = useNavigation<LoginNav>();
 
   const authStatus = useSelector((state: RootState) => state.auth.status);
+  const authError = useSelector((state: RootState) => state.auth.error);
 
   const form = useAppForm(loginSchema, {
     email: "",
@@ -41,6 +42,11 @@ export default function Login() {
     formState: { isSubmitting },
   } = form;
 
+  useEffect(() => {
+    if (!authError || authError === "Invalid credentials") return;
+    setError("password", { type: "server", message: authError });
+  }, [authError, setError]);
+
   const onSubmit = async (values: LoginSchema) => {
     clearErrors();
     try {
@@ -49,9 +55,8 @@ export default function Login() {
           email: values.email,
           password: values.password,
         }),
-      )
-        .unwrap()
-        .then(() => dispatch(fetchMeThunk()));
+      ).unwrap();
+      await dispatch(fetchMeThunk()).unwrap();
       // RootNavigator ternary switches to MainNavigator on authenticated.
       // PendingInviteRedirect opens invite if a token is stored.
     } catch (err) {
@@ -61,11 +66,15 @@ export default function Login() {
           ? err
           : "Incorrect email or password.";
       setError("password", { type: "server", message });
-      dispatch(logoutThunk());
+      // Only force Cognito sign-out when credentials themselves failed.
+      if (err === "Invalid credentials") {
+        dispatch(logoutThunk());
+      }
     }
   };
 
-  if (authStatus === "idle" || authStatus === "loading") {
+  // Bootstrap only — do not treat in-flight login as a full-screen session check.
+  if (authStatus === "idle") {
     return <LoadingScreen message="Checking session…" />;
   }
 

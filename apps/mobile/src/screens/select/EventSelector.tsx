@@ -78,8 +78,22 @@ export default function EventSelector() {
 
   useEffect(() => {
     if (authStatus !== "authenticated" || !workspaceId) return;
+    // Refetch when idle/failed, or when another screen stomped the store onto
+    // a different workspace (drawer/settings/chat last-session prefetch).
+    if (
+      eventsWorkspaceId === workspaceId &&
+      (eventsFetchStatus === "loading" || eventsFetchStatus === "succeeded")
+    ) {
+      return;
+    }
     void dispatch(fetchEventsThunk(workspaceId));
-  }, [authStatus, workspaceId, dispatch]);
+  }, [
+    authStatus,
+    workspaceId,
+    eventsWorkspaceId,
+    eventsFetchStatus,
+    dispatch,
+  ]);
 
   if (authStatus === "idle" || authStatus === "loading") {
     return <LoadingScreen message="Checking session…" />;
@@ -157,14 +171,21 @@ export default function EventSelector() {
             />
           )}
 
-          {(eventsFetchStatus === "loading" || !eventsMatchRoute) &&
-            eventsFetchStatus !== "failed" && (
+          {!eventsMatchRoute &&
+            eventsFetchStatus !== "failed" &&
+            !(
+              eventsWorkspaceId === workspaceId &&
+              eventsFetchStatus === "loading" &&
+              events.length > 0
+            ) && (
             <Text fontSize="sm" color={muted} mt={canCreateShow ? 3 : 0}>
               Loading events…
             </Text>
           )}
 
-          {eventsFetchStatus === "failed" && eventsFetchError && (
+          {eventsWorkspaceId === workspaceId &&
+            eventsFetchStatus === "failed" &&
+            eventsFetchError && (
             <VStack space={2} alignItems="flex-start" mt={3}>
               <Text fontSize="sm" color={muted}>
                 {eventsFetchError}
@@ -178,13 +199,15 @@ export default function EventSelector() {
             </VStack>
           )}
 
-          {eventsMatchRoute && events.length === 0 && (
+          {eventsWorkspaceId === workspaceId &&
+            events.length === 0 &&
+            eventsFetchStatus === "succeeded" && (
             <Text fontSize="sm" color={muted} mt={canCreateShow ? 3 : 0}>
               No events yet.
             </Text>
           )}
 
-          {eventsMatchRoute && events.length > 0 && (
+          {eventsWorkspaceId === workspaceId && events.length > 0 && (
             <VStack space={2} mt={3}>
               {events.map((ev) => {
                 const subtitle = [

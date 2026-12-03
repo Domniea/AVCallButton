@@ -71,6 +71,8 @@ export function AppDrawer() {
   const eventsWorkspaceId = useSelector(
     (state: RootState) => state.events.workspaceId,
   );
+  const eventsWorkspaceIdRef = useRef(eventsWorkspaceId);
+  eventsWorkspaceIdRef.current = eventsWorkspaceId;
   const crewDetail = useSelector(
     (state: RootState) => state.crewDash.eventDetail,
   );
@@ -81,7 +83,15 @@ export function AppDrawer() {
     if (!isOpen) return;
     void getLastSession().then((next) => {
       setSession(next);
-      if (next?.workspaceId) {
+      // Only prefetch when the store is already on this workspace (or empty).
+      // Fetching a different last-session workspace races EventSelector and can
+      // leave the events screen stuck on "Loading events…".
+      const currentEventsWorkspaceId = eventsWorkspaceIdRef.current;
+      if (
+        next?.workspaceId &&
+        (currentEventsWorkspaceId == null ||
+          currentEventsWorkspaceId === next.workspaceId)
+      ) {
         void dispatch(fetchEventsThunk(next.workspaceId));
       }
     }).catch(() => setSession(null));

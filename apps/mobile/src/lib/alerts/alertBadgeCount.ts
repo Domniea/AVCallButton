@@ -144,7 +144,7 @@ export async function fetchAndSyncEventAlerts(
     cacheAndPublishFetch(eventId, normalized, ticket);
     return normalized;
   } catch (err) {
-    console.error("Failed to sync event alerts:", err);
+    // Callers decide whether to log; avoid double-logging offline noise here.
     throw err;
   }
 }

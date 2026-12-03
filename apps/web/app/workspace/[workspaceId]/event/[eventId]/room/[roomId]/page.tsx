@@ -14,6 +14,7 @@ import {
   fetchRosterThunk,
   fetchRoomCoverage,
   fetchWorkspacesThunk,
+  deleteRoomFile,
   getRoomFileDownloadUrl,
   hasPermissionForRank,
   listRoomFiles,
@@ -108,6 +109,7 @@ export default function RoomDetailPage() {
   const [filesError, setFilesError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [openingFileId, setOpeningFileId] = useState<string | null>(null);
+  const [deletingFileId, setDeletingFileId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const authStatus = useSelector((state: RootState) => state.auth.status);
@@ -279,6 +281,29 @@ export default function RoomDetailPage() {
         setFilesError(apiErrorMessage(err));
       } finally {
         setOpeningFileId(null);
+      }
+    },
+    [eventId, roomId],
+  );
+
+  const handleDeleteFile = useCallback(
+    async (file: StoredFile) => {
+      const ok = window.confirm(
+        `Remove “${file.originalName}” from this room packet? This can’t be undone.`,
+      );
+      if (!ok) return;
+      setFilesError(null);
+      setDeletingFileId(file.id);
+      try {
+        const session = await fetchAuthSession();
+        const token = session.tokens?.idToken?.toString();
+        if (!token) return;
+        await deleteRoomFile(token, eventId, roomId, file.id);
+        setFiles((prev) => prev.filter((f) => f.id !== file.id));
+      } catch (err) {
+        setFilesError(apiErrorMessage(err));
+      } finally {
+        setDeletingFileId(null);
       }
     },
     [eventId, roomId],
@@ -555,6 +580,8 @@ export default function RoomDetailPage() {
                 <VStack align="stretch" gap={2}>
                   {files.map((file) => {
                     const isOpening = openingFileId === file.id;
+                    const isDeleting = deletingFileId === file.id;
+                    const busy = Boolean(openingFileId) || Boolean(deletingFileId);
                     const meta = [formatFileSize(file.sizeBytes), file.contentType]
                       .filter(Boolean)
                       .join(" · ");
@@ -581,13 +608,24 @@ export default function RoomDetailPage() {
                             </Text>
                           ) : null}
                         </Box>
-                        <BaseButton
-                          variety="tertiary"
-                          title={isOpening ? "Opening…" : "Open"}
-                          btnWidth="auto"
-                          disabled={isOpening}
-                          onClick={() => void handleOpenFile(file.id)}
-                        />
+                        <HStack gap={2}>
+                          <BaseButton
+                            variety="tertiary"
+                            title={isOpening ? "Opening…" : "Open"}
+                            btnWidth="auto"
+                            disabled={busy}
+                            onClick={() => void handleOpenFile(file.id)}
+                          />
+                          {canUploadFiles ? (
+                            <BaseButton
+                              variety="tertiary"
+                              title={isDeleting ? "Deleting…" : "Delete"}
+                              btnWidth="auto"
+                              disabled={busy}
+                              onClick={() => void handleDeleteFile(file)}
+                            />
+                          ) : null}
+                        </HStack>
                       </HStack>
                     );
                   })}

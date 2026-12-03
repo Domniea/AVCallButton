@@ -36,23 +36,41 @@ export type DeleteEventArgs = {
 export const fetchEventsThunk = createAsyncThunk<
   FetchEventsResult,
   string,
-  { rejectValue: string }
->("events/fetchEvents", async (workspaceId, { rejectWithValue }) => {
-  try {
-    const token = await getIdToken();
-    if (!token) {
-      return rejectWithValue("No session token");
+  { rejectValue: string; state: RootState }
+>(
+  "events/fetchEvents",
+  async (workspaceId, { rejectWithValue }) => {
+    try {
+      const token = await getIdToken();
+      if (!token) {
+        return rejectWithValue("No session token");
+      }
+      const data = await withRetry(() => fetchEvents(token, workspaceId), {
+        attempts: 3,
+        delayMs: 600,
+      });
+      return { workspaceId, events: data.events };
+    } catch (err) {
+      console.error("fetchEventsThunk failed:", err);
+      return rejectWithValue("Could not load events");
     }
-    const data = await withRetry(() => fetchEvents(token, workspaceId), {
-      attempts: 6,
-      delayMs: 800,
-    });
-    return { workspaceId, events: data.events };
-  } catch (err) {
-    console.error("fetchEventsThunk failed:", err);
-    return rejectWithValue("Could not load events");
-  }
-});
+  },
+  {
+    // One in-flight list per workspace — overlapping calls were cancelling
+    // each other's fulfilled handlers and leaving the UI stuck on loading.
+    condition: (workspaceId, { getState }) => {
+      const { events, auth } = getState();
+      if (auth.status !== "authenticated") return false;
+      if (
+        events.workspaceId === workspaceId &&
+        events.fetchStatus === "loading"
+      ) {
+        return false;
+      }
+      return true;
+    },
+  },
+);
 
 export const createEventThunk = createAsyncThunk<
   { workspaceId: string; event: EventsListResponse["events"][number] },

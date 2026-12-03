@@ -28,6 +28,30 @@ function toAppUser(me: MeResponse): AppUser {
   };
 }
 
+function httpStatus(err: unknown): number | undefined {
+  if (typeof err !== "object" || err === null) return undefined;
+  const response = (err as { response?: { status?: unknown } }).response;
+  return typeof response?.status === "number" ? response.status : undefined;
+}
+
+function authErrorMessage(err: unknown, fallback: string): string {
+  const status = httpStatus(err);
+  if (status === 401 || status === 403) return "Unauthorized";
+  if (status && status >= 500) {
+    return "Server error loading profile. Try again in a moment.";
+  }
+  if (
+    typeof err === "object" &&
+    err !== null &&
+    "response" in err &&
+    (err as { response?: unknown }).response == null
+  ) {
+    return "Network error. Check your connection and try again.";
+  }
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+}
+
 export const loginThunk = createAsyncThunk<
   void,
   { email: string; password: string },
@@ -38,6 +62,19 @@ export const loginThunk = createAsyncThunk<
     await amplifyLogin(email, password);
   } catch (err) {
     console.error("loginThunk failed", err);
+    const name =
+      err && typeof err === "object" && "name" in err
+        ? String((err as { name?: unknown }).name)
+        : "";
+    if (name === "UserAlreadyAuthenticatedException") {
+      try {
+        await amplifyLogout();
+        await amplifyLogin(email, password);
+        return;
+      } catch (retryErr) {
+        console.error("loginThunk retry failed", retryErr);
+      }
+    }
     return rejectWithValue("Invalid credentials");
   }
 });
@@ -55,8 +92,14 @@ export const fetchMeThunk = createAsyncThunk<
     }
     return toAppUser(await fetchMe(token));
   } catch (err) {
-    await normalizeAuthState();
-    return rejectWithValue("Unauthorized");
+    console.error("fetchMeThunk failed", err);
+    const message = authErrorMessage(err, "Could not load profile");
+    // Only clear Cognito when the token is actually rejected — a 500 /me
+    // used to sign the user out and bounce them back to a blank login screen.
+    if (message === "Unauthorized" || message === "No access token") {
+      await normalizeAuthState();
+    }
+    return rejectWithValue(message);
   }
 });
 
@@ -135,7 +178,10 @@ export const rehydrateAuthThunk = createAsyncThunk<
   { rejectValue: string }
 >("auth/rehydrate", async (_, { rejectWithValue }) => {
   try {
-    await fetchAuthSession();
+    const session = await fetchAuthSession();
+    if (!session.tokens?.idToken) {
+      return rejectWithValue("No active session");
+    }
   } catch {
     await normalizeAuthState();
     return rejectWithValue("No active session");

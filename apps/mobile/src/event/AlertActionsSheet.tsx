@@ -55,7 +55,7 @@ export function AlertActionsSheet({
     if (onOpenRoom) {
       rows.push({
         key: "open",
-        label: "Open room",
+        label: "Room docs & coverage",
         isDisabled: busy,
         onPress: () => onOpenRoom(target.id),
       });

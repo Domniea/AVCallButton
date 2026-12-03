@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import Ably from "ably";
 
-import { fetchAblyToken } from "@av/store";
+import { fetchAblyToken, isNetworkGateOpen } from "@av/store";
 
 import {
   ALERT_BOARD_INVALIDATED_EVENT,
@@ -96,6 +96,7 @@ export function useAlertBoardRealtime({
       onReconnect = () => {
         if (closed) return;
         if (client.connection.state !== "connected") return;
+        if (isNetworkGateOpen()) return;
         onInvalidatedRef.current();
       };
       client.connection.on("connected", onReconnect);
@@ -104,10 +105,18 @@ export function useAlertBoardRealtime({
     const connect = async () => {
       try {
         const client = new Ably.Realtime({
+          // Slow Ably's own reconnect loop while the device is offline so we
+          // don't spam Cognito/API token fetches (and Axios error logs).
+          disconnectedRetryTimeout: 30_000,
+          suspendedRetryTimeout: 60_000,
           authCallback: (_tokenParams, callback) => {
             void (async () => {
               if (closed) {
                 callback("Ably connection closed", null);
+                return;
+              }
+              if (isNetworkGateOpen()) {
+                callback("Offline", null);
                 return;
               }
               try {

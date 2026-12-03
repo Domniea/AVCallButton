@@ -3,6 +3,10 @@ import { AppState } from "react-native";
 
 import { getIdToken } from "@av/auth-client";
 import { useAlertBoardRealtime } from "@av/chat";
+import {
+  isNetworkGateOpen,
+  isNetworkLikeRequestError,
+} from "@av/store";
 
 import { getLastSession, type LastSession } from "../lastSession";
 import {
@@ -29,6 +33,7 @@ export function useAlertBadgeCount(enabled: boolean): number {
         publishAlertBadgeCount(0);
         return;
       }
+      if (isNetworkGateOpen()) return;
       const next = await getLastSession();
       setSession((prev) =>
         prev?.workspaceId === next?.workspaceId &&
@@ -42,18 +47,23 @@ export function useAlertBadgeCount(enabled: boolean): number {
       }
       await fetchAndSyncEventAlerts(next.eventId);
     } catch (err) {
-      console.error("Failed to load alert badge count:", err);
+      if (!isNetworkLikeRequestError(err)) {
+        console.error("Failed to load alert badge count:", err);
+      }
     }
   }, [enabled]);
 
   const onInvalidated = useCallback(() => {
+    if (isNetworkGateOpen()) return;
     const eventId = session?.eventId;
     if (!eventId) {
       void refresh();
       return;
     }
     void fetchAndSyncEventAlerts(eventId).catch((err) => {
-      console.error("Failed to sync alerts after Ably invalidation:", err);
+      if (!isNetworkLikeRequestError(err)) {
+        console.error("Failed to sync alerts after Ably invalidation:", err);
+      }
     });
   }, [session?.eventId, refresh]);
 

@@ -43,24 +43,31 @@ const eventsSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(fetchEventsThunk.pending, (state, action) => {
-        state.workspaceId = action.meta.arg;
+        const workspaceId = action.meta.arg;
+        // Keep prior rows while refetching the same workspace so a racing
+        // second fetch doesn't blank the list mid-flight.
+        if (state.workspaceId !== workspaceId) {
+          state.events = [];
+        }
+        state.workspaceId = workspaceId;
         state.fetchStatus = "loading";
         state.fetchError = null;
-        state.events = [];
         state.fetchRequestId = action.meta.requestId;
       })
       .addCase(fetchEventsThunk.fulfilled, (state, action) => {
+        // Drop stale responses (older requestId or workspace already switched).
         if (state.fetchRequestId !== action.meta.requestId) return;
-        state.workspaceId = action.payload.workspaceId;
+        if (state.workspaceId !== action.payload.workspaceId) return;
         state.events = action.payload.events;
         state.fetchStatus = "succeeded";
         state.fetchError = null;
       })
       .addCase(fetchEventsThunk.rejected, (state, action) => {
         if (state.fetchRequestId !== action.meta.requestId) return;
+        if (state.workspaceId !== action.meta.arg) return;
         state.fetchStatus = "failed";
         state.fetchError = action.payload ?? "Could not load events";
-        state.events = [];
+        // Keep any previously shown events for this workspace.
       })
       .addCase(createEventThunk.fulfilled, (state, action) => {
         const { workspaceId, event } = action.payload;

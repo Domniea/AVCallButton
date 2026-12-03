@@ -50,17 +50,18 @@ const rosterSlice = createSlice({
         state.fetchError = null;
       })
       .addCase(fetchRosterThunk.fulfilled, (state, action) => {
-        state.eventId = action.payload.eventId;
+        // Ignore stale responses when a newer roster fetch already started.
+        if (state.eventId !== action.payload.eventId) return;
         state.assignments = action.payload.assignments;
         state.pendingInvites = action.payload.pendingInvites;
         state.fetchStatus = "succeeded";
         state.fetchError = null;
       })
       .addCase(fetchRosterThunk.rejected, (state, action) => {
+        if (state.eventId !== action.meta.arg) return;
         state.fetchStatus = "failed";
         state.fetchError = action.payload ?? "Could not load event roster";
-        state.assignments = [];
-        state.pendingInvites = [];
+        // Keep prior roster rows for this event when a refresh fails.
       })
       .addCase(logoutThunk.fulfilled, () => initialState);
   },

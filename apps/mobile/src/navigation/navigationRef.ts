@@ -48,11 +48,11 @@ export function navigateToChatThread(params: {
   });
 }
 
-/** Open Alerts → room detail for an alert / backup push. */
+/** Open Alerts tab for an alert / backup push. */
 export function navigateToAlertRoom(params: {
   workspaceId: string;
   eventId: string;
-  roomId: string;
+  roomId?: string;
 }) {
   whenNavigationReady(() => {
     void setLastSession(params.workspaceId, params.eventId).catch((err) => {
@@ -61,12 +61,7 @@ export function navigateToAlertRoom(params: {
     navigationRef.navigate("MainTabs", {
       screen: "alerts",
       params: {
-        screen: "roomDetail",
-        params: {
-          workspaceId: params.workspaceId,
-          eventId: params.eventId,
-          roomId: params.roomId,
-        },
+        screen: "alertsHome",
       },
     });
   });

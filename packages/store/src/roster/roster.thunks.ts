@@ -40,8 +40,8 @@ export const fetchRosterThunk = createAsyncThunk<
         return rejectWithValue("No session token");
       }
       const data = await withRetry(() => fetchEventRoster(token, eventId), {
-        attempts: 6,
-        delayMs: 800,
+        attempts: 3,
+        delayMs: 600,
       });
       return { eventId, ...data };
     } catch (err) {

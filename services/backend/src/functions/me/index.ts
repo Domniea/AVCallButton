@@ -16,11 +16,18 @@ import { badRequest, serverError, unauthorized } from "../lib/responses";
 async function mePayload(userId: string, email: string) {
   const profile = await getUserProfile(prisma, userId);
   const push = pushPrefsFromProfile(profile);
+  let avatarUrl: string | null = null;
+  try {
+    avatarUrl = await presignAvatarUrl(profile);
+  } catch (error) {
+    // Avatar URL is optional — never fail login/profile bootstrap on S3 issues.
+    console.error("Failed to presign avatar for /me:", error);
+  }
   return {
     id: userId,
     email,
     displayName: profile?.displayName ?? null,
-    avatarUrl: await presignAvatarUrl(profile),
+    avatarUrl,
     alertPushEnabled: push.alertPushEnabled,
     chatPushEnabled: push.chatPushEnabled,
   };

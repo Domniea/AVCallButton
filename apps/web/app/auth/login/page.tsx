@@ -46,9 +46,8 @@ export default function LoginPage() {
           email: values.email,
           password: values.password,
         }),
-      )
-        .unwrap()
-        .then(() => dispatch(fetchMeThunk()));
+      ).unwrap();
+      await dispatch(fetchMeThunk()).unwrap();
 
       const inviteToken = sessionStorage.getItem("inviteToken");
       router.replace(inviteToken ? "/invite" : "/dashboard");

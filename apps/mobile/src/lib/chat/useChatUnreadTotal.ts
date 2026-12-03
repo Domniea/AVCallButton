@@ -5,6 +5,10 @@ import { useSelector } from "react-redux";
 import { getIdToken } from "@av/auth-client";
 import { useChatInboxRealtime } from "@av/chat";
 import type { ChatMessage, RootState } from "@av/store";
+import {
+  isNetworkGateOpen,
+  isNetworkLikeRequestError,
+} from "@av/store";
 
 import { getLastSession, type LastSession } from "../lastSession";
 import {
@@ -33,6 +37,7 @@ export function useChatUnreadTotal(enabled: boolean): number {
         publishChatUnreadTotal(0);
         return;
       }
+      if (isNetworkGateOpen()) return;
       const next = await getLastSession();
       setSession((prev) =>
         prev?.workspaceId === next?.workspaceId &&
@@ -46,7 +51,9 @@ export function useChatUnreadTotal(enabled: boolean): number {
       }
       await fetchAndSyncChatInbox(next.workspaceId, next.eventId);
     } catch (err) {
-      console.error("Failed to load chat unread total:", err);
+      if (!isNetworkLikeRequestError(err)) {
+        console.error("Failed to load chat unread total:", err);
+      }
     }
   }, [enabled]);
 

@@ -7,7 +7,7 @@ import type { AlertsStackParamList } from "./types";
 
 const Stack = createNativeStackNavigator<AlertsStackParamList>();
 
-/** Alerts tab: board → room detail (tabs stay visible). */
+/** Alerts tab: board/list; room detail is packet/docs only. */
 export default function AlertsStackNavigator() {
   const { contentBg } = useNavColors();
 

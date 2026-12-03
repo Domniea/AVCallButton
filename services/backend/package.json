@@ -41,7 +41,7 @@
   "devDependencies": {
     "@types/pg": "^8.16.0",
     "@types/web-push": "^3.6.4",
-    "sst": "^2.43.0",
+    "sst": "^2.49.8",
     "tsx": "^4.23.5",
     "typescript": "~6.0.3",
     "vitest": "^3.2.4"

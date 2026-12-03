@@ -24,7 +24,7 @@ export type DashStackParamList = {
   roomDetail: RoomDetailParams;
 };
 
-/** Alerts tab: live board → room detail (resolve). */
+/** Alerts tab: live board; room detail is for packet/docs only. */
 export type AlertsStackParamList = {
   alertsHome: undefined;
   roomDetail: RoomDetailParams;

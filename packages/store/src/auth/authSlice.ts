@@ -45,8 +45,9 @@ const authSlice = createSlice({
   extraReducers: (builder) => {
     builder
 
+      // Keep status unauthenticated while signing in so the login form stays
+      // mounted (global "loading" was remounting a blank login screen).
       .addCase(loginThunk.pending, (state) => {
-        state.status = "loading";
         state.error = null;
       })
       .addCase(loginThunk.fulfilled, (state) => {
@@ -67,8 +68,13 @@ const authSlice = createSlice({
         state.status = "unauthenticated";
       })
 
+      // Stay authenticated while profile loads so RootNavigator shows
+      // "Loading profile…" instead of bouncing through "Checking session…".
       .addCase(fetchMeThunk.pending, (state) => {
-        state.status = "loading";
+        if (state.status === "idle") {
+          state.status = "loading";
+        }
+        state.error = null;
       })
       .addCase(fetchMeThunk.fulfilled, (state, action) => {
         state.user = action.payload;

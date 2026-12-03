@@ -6,6 +6,7 @@ export * from "./events";
 export * from "./roster";
 export * from "./crewDash";
 export * from "./api/client";
+export * from "./api/networkGate";
 export * from "./api/me.api";
 export * from "./api/dashboard.api";
 export * from "./api/workspaces.api";

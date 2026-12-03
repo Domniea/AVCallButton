@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import Ably from "ably";
 
 import type { ChatMessage } from "@av/store";
-import { fetchAblyToken } from "@av/store";
+import { fetchAblyToken, isNetworkGateOpen } from "@av/store";
 
 import {
   CHAT_MESSAGE_CREATED_EVENT,
@@ -101,10 +101,16 @@ export function useChatInboxRealtime({
         channelNames = channels;
 
         const client = new Ably.Realtime({
+          disconnectedRetryTimeout: 30_000,
+          suspendedRetryTimeout: 60_000,
           authCallback: (_tokenParams, callback) => {
             void (async () => {
               if (closed) {
                 callback("Ably connection closed", null);
+                return;
+              }
+              if (isNetworkGateOpen()) {
+                callback("Offline", null);
                 return;
               }
               try {

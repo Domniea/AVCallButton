@@ -1,4 +1,5 @@
 import { getApiClient } from "./client";
+import { withRetry } from "./retry";
 
 export type AlertPriority = "HIGH" | "MEDIUM";
 export type AlertStatus =
@@ -190,11 +191,16 @@ export async function fetchRoomActiveAlerts(
   roomId: string,
 ): Promise<RoomAlertsResponse> {
   const api = getApiClient();
-  const res = await api.get<RoomAlertsResponse>(
-    `/me/events/${encodeURIComponent(eventId)}/rooms/${encodeURIComponent(roomId)}/alerts`,
-    { headers: { Authorization: `Bearer ${token}` } },
+  return withRetry(
+    async () => {
+      const res = await api.get<RoomAlertsResponse>(
+        `/me/events/${encodeURIComponent(eventId)}/rooms/${encodeURIComponent(roomId)}/alerts`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      return res.data;
+    },
+    { attempts: 3, delayMs: 700 },
   );
-  return res.data;
 }
 
 export async function fetchEventAlerts(

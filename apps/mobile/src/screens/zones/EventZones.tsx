@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { VStack, Text, HStack } from "../../../components/ui/layout";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -38,13 +38,23 @@ export default function EventZonesScreen() {
     eventId,
   );
 
+  // Zones list only needs zone coverage + unassigned-room coverage.
+  // Fetching every room in the event was flooding local SST live Lambdas
+  // (503s on room alerts / roster / Ably when clicking through quickly).
+  const coverageScope = useMemo(() => {
+    if (!event) return { zoneIds: [] as string[], roomIds: [] as string[] };
+    return {
+      roomIds: unassignedRooms(event.rooms).map((room) => room.id),
+    };
+  }, [event]);
+
   const {
     zoneCoverage,
     roomCoverage,
     coverageLoading,
     coverageLoadError,
     loadCoverage,
-  } = useEventCoverage(eventId, event);
+  } = useEventCoverage(eventId, event, coverageScope);
 
   if (authStatus === "idle" || authStatus === "loading") {
     return <LoadingScreen message="Checking session…" />;

@@ -8,9 +8,10 @@ export const APP_URL = "https://av-call-button-web.vercel.app";
 
 export const API_CORS = {
   allowHeaders: ["Authorization", "Content-Type"],
-  allowMethods: ["GET", "POST", "DELETE", "PATCH", "OPTIONS"] as (
+  allowMethods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"] as (
     | "GET"
     | "POST"
+    | "PUT"
     | "DELETE"
     | "PATCH"
     | "OPTIONS"

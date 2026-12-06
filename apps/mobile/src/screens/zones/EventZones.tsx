@@ -13,6 +13,7 @@ import { SectionHeader } from "../../../components/SectionHeader";
 import { useThemeColors } from "../../../hooks/useThemeColors";
 import CreateRoomModal from "../rooms/CreateRoomModal";
 import CreateZoneModal from "./CreateZoneModal";
+import { EventPacketCard } from "../../event/EventPacketCard";
 import { roomsForZone, unassignedRooms } from "../../event/eventHelpers";
 import { useEventCoverage } from "../../event/useEventCoverage";
 import { useEventScreenData } from "../../event/useEventScreenData";
@@ -87,6 +88,12 @@ export default function EventZonesScreen() {
             onPress={() => setIsAddRoomOpen(true)}
           />
         </HStack>
+
+        <EventPacketCard
+          eventName={event.name}
+          rooms={event.rooms}
+          zones={event.zones}
+        />
 
         {coverageLoading ? (
           <Text fontSize="sm" color={muted}>

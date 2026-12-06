@@ -103,3 +103,11 @@ export async function completeAvatarUpload(
   });
   return normalizeMe(res.data);
 }
+
+export async function deleteAvatar(token: string): Promise<MeResponse> {
+  const api = getApiClient();
+  const res = await api.delete<MeResponse>("/me/avatar", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return normalizeMe(res.data);
+}

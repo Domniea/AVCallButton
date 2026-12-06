@@ -8,6 +8,7 @@ import type { RootState, RosterAssignment } from "@av/store";
 import {
   fetchRosterThunk,
   fetchWorkspaceRolesThunk,
+  personLabel,
   updateRosterAssignmentThunk,
 } from "@av/store";
 import { roleRank } from "@av/store/src/permissions";
@@ -189,6 +190,10 @@ export default function EventStaffScreen() {
                 {assignments.map((a) => (
                   <StaffRow
                     key={a.id}
+                    label={personLabel({
+                      displayName: a.displayName,
+                      email: a.email,
+                    })}
                     email={a.email}
                     subtitle={assignmentSubtitle(a)}
                     badge={a.roleName || a.role || "Assigned"}
@@ -202,6 +207,11 @@ export default function EventStaffScreen() {
                 {pendingInvites.map((p) => (
                   <StaffRow
                     key={p.id}
+                    label={personLabel({
+                      displayName: p.displayName,
+                      email: p.email,
+                      fallback: "Pending invite",
+                    })}
                     email={p.email}
                     subtitle={pendingSubtitle(p)}
                     badge="Pending"

@@ -21,6 +21,7 @@ import {
   setActiveWorkspace,
 } from "@av/store";
 
+import { UserAvatar } from "../../components/UserAvatar";
 import { WorkspaceMark } from "../../components/WorkspaceMark";
 import { phaseLabel, resolveEventPhase } from "../event/eventPhase";
 import { useViewMode } from "../hooks/useViewMode";
@@ -365,9 +366,16 @@ export function AppDrawer() {
                 </Text>
               ) : null}
               {youLabel ? (
-                <Text style={styles.infoLine} numberOfLines={1}>
-                  You: {youLabel}
-                </Text>
+                <View style={styles.youRow}>
+                  <UserAvatar
+                    name={youLabel}
+                    imageUri={user?.avatarUrl}
+                    size={28}
+                  />
+                  <Text style={styles.infoLine} numberOfLines={1}>
+                    {youLabel}
+                  </Text>
+                </View>
               ) : null}
             </View>
 
@@ -577,6 +585,13 @@ const styles = StyleSheet.create({
   infoLine: {
     color: "#D0D5DD",
     fontSize: 12,
+    flexShrink: 1,
+  },
+  youRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 2,
   },
   nav: {
     flex: 1,

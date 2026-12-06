@@ -1,4 +1,5 @@
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -14,7 +15,7 @@ function requireEnv(name: string): string {
   return value;
 }
 
-/** User-uploaded files (room docs, later avatars). */
+/** User-uploaded files (room docs, avatars). */
 export function uploadsBucketName(): string {
   return requireEnv("UPLOADS_BUCKET_NAME");
 }
@@ -102,5 +103,22 @@ export async function headObject(params: {
     };
   } catch {
     return null;
+  }
+}
+
+/** Best-effort delete; missing keys are fine. */
+export async function deleteObject(params: {
+  bucket: string;
+  key: string;
+}): Promise<void> {
+  try {
+    await s3.send(
+      new DeleteObjectCommand({
+        Bucket: params.bucket,
+        Key: params.key,
+      }),
+    );
+  } catch (err) {
+    console.warn("S3 delete failed (continuing):", err);
   }
 }

@@ -4,7 +4,9 @@ import { prisma } from "../../../lib/prisma";
 import { authorize } from "../../../lib/authorization";
 import { addUserToZoneThread } from "../../../lib/chat/threads";
 import { findEventRosterAssignment } from "../../../lib/events/eventRoster";
+import { zoneCoverageToApi } from "../../../lib/mappers/coverage";
 import { badRequest, forbidden, notFound, serverError } from "../../../lib/responses";
+import { displayNamesByUserIds } from "../../../lib/userDisplayNames";
 
 export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
   event,
@@ -75,7 +77,19 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
       return created;
     });
 
-    return { statusCode: 201, body: JSON.stringify({ coverage }) };
+    const namesByUserId = await displayNamesByUserIds(prisma, [
+      coverage.membership.userId,
+    ]);
+
+    return {
+      statusCode: 201,
+      body: JSON.stringify({
+        coverage: zoneCoverageToApi(
+          coverage,
+          namesByUserId.get(coverage.membership.userId) ?? null,
+        ),
+      }),
+    };
   } catch (error) {
     if (error instanceof Error) {
       if (error.message === "NOT_AUTHORIZED") return forbidden("Not a member of this workspace");

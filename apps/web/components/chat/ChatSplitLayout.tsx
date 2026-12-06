@@ -62,7 +62,7 @@ export function ChatSplitLayout({
   }
 
   return (
-    <ChatFrame>
+    <ChatFrame embedded>
       <Box display="flex" flex={1} minH={0} h="100%">
         <Box
           w={{ base: "100%", md: "340px" }}

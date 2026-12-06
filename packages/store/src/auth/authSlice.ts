@@ -7,6 +7,7 @@ import {
   updateMeThunk,
   updatePushPrefsThunk,
   completeAvatarUploadThunk,
+  deleteAvatarThunk,
   deleteAccountThunk,
 } from "./auth.thunks";
 
@@ -101,6 +102,14 @@ const authSlice = createSlice({
       })
       .addCase(completeAvatarUploadThunk.rejected, (state, action) => {
         state.error = action.payload ?? "Could not save profile photo";
+      })
+
+      .addCase(deleteAvatarThunk.fulfilled, (state, action) => {
+        state.user = action.payload;
+        state.error = null;
+      })
+      .addCase(deleteAvatarThunk.rejected, (state, action) => {
+        state.error = action.payload ?? "Could not remove profile photo";
       })
 
       .addCase(updatePushPrefsThunk.fulfilled, (state, action) => {

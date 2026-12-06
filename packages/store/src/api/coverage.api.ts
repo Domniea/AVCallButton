@@ -5,6 +5,7 @@ export type CoverageMembership = {
   id: string;
   userId: string;
   email: string | null;
+  displayName?: string | null;
   workspaceRole: {
     uuid: string;
     name: string;

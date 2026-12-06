@@ -58,7 +58,8 @@ Workspace
         ├── EventRoom (callToken for guest QR)
         │     └── EventRoomCoverage
         ├── Alert (help requests)
-        └── File (S3 metadata; room docs, later event packs / avatars)
+        └── File (S3 metadata; room docs; event packs omit roomId — upload API TBD)
+        └── UserProfile (displayName, avatarKey → S3 avatars/)
 DeviceToken (IOS | ANDROID | WEB push endpoints)
 ```
 

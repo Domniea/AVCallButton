@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
-import { Badge, Box, Grid, HStack, Text, VStack } from "@chakra-ui/react";
+import { Badge, Box, Grid, HStack, Text, Textarea, VStack } from "@chakra-ui/react";
 import { fetchAuthSession } from "aws-amplify/auth";
 
 import type { AppDispatch, RootState } from "@av/store";
@@ -27,6 +26,8 @@ import {
   ROOM_FILE_CATEGORIES,
   roomFileCategoryHint,
   roomFileCategoryLabel,
+  personLabel,
+  updateRoom,
   uploadRoomDocument,
   type RoomCoverage,
 } from "@av/store";
@@ -34,8 +35,10 @@ import {
 import AssignCoverageModal, {
   type CoverageTarget,
 } from "../../modals/AssignCoverageModal";
+import { AdminListRow } from "@/components/reusable/AdminListRow";
 import { BaseCard } from "@/components/reusable/BaseCard";
 import { BaseButton } from "@/components/reusable/BaseButton";
+import { EventContent } from "@/components/event/EventContent";
 import { RoomCallLinkActions } from "@/components/reusable/RoomCallLinkActions";
 
 function DetailRow({
@@ -46,23 +49,26 @@ function DetailRow({
   value: string | null | undefined;
 }) {
   return (
-    <Box>
-      <Text fontSize="xs" color="gray.500" mb={0.5}>
+    <HStack justify="space-between" align="baseline" gap={3}>
+      <Text fontSize="xs" color="gray.500" flexShrink={0}>
         {label}
       </Text>
-      <Text fontSize="sm" color="text">
+      <Text fontSize="sm" color="text" textAlign="right">
         {value?.trim() ? value : "—"}
       </Text>
-    </Box>
+    </HStack>
   );
 }
 
 function coverageLabel(row: RoomCoverage, roster: RosterAssignment[]) {
-  const rosterEmail = roster.find(
+  const rosterRow = roster.find(
     (assignment) => assignment.membershipId === row.membershipId,
-  )?.email;
-  const email = row.membership.email ?? rosterEmail ?? "Staff";
-  return `${email} · rank ${row.eventRank}`;
+  );
+  const label = personLabel({
+    displayName: row.membership.displayName ?? rosterRow?.displayName,
+    email: row.membership.email ?? rosterRow?.email,
+  });
+  return `${label} · rank ${row.eventRank}`;
 }
 
 function apiErrorMessage(err: unknown): string {
@@ -118,6 +124,9 @@ export default function RoomDetailPage() {
   const [uploading, setUploading] = useState(false);
   const [openingFileId, setOpeningFileId] = useState<string | null>(null);
   const [deletingFileId, setDeletingFileId] = useState<string | null>(null);
+  const [notesDraft, setNotesDraft] = useState("");
+  const [notesSaving, setNotesSaving] = useState(false);
+  const [notesError, setNotesError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadCategoryRef = useRef<RoomFileCategory>("OTHER");
 
@@ -158,9 +167,12 @@ export default function RoomDetailPage() {
     : null;
 
   const workspace = workspaces.find((entry) => entry.workspaceId === workspaceId);
-  const canUploadFiles = workspace
+  const canManageRoom = workspace
     ? hasPermissionForRank(workspace.roleRank, "event:update")
     : false;
+  const canUploadFiles = canManageRoom;
+  const savedNotes = room?.notes?.trim() ?? "";
+  const notesDirty = notesDraft.trim() !== savedNotes;
 
   const loadCoverage = useCallback(async () => {
     setCoverageLoading(true);
@@ -238,6 +250,11 @@ export default function RoomDetailPage() {
     void loadFiles();
   }, [loadCoverage, loadFiles, room]);
 
+  useEffect(() => {
+    setNotesDraft(room?.notes ?? "");
+    setNotesError(null);
+  }, [room?.id, room?.notes]);
+
   const filesByCategory = useMemo(() => {
     const grouped: Record<RoomFileCategory, StoredFile[]> = {
       SCHEDULE: [],
@@ -254,6 +271,36 @@ export default function RoomDetailPage() {
     uploadCategoryRef.current = category;
     fileInputRef.current?.click();
   }, []);
+
+  const handleSaveNotes = useCallback(async () => {
+    if (!canManageRoom || !notesDirty) return;
+    setNotesSaving(true);
+    setNotesError(null);
+    try {
+      const session = await fetchAuthSession();
+      const token = session.tokens?.idToken?.toString();
+      if (!token) {
+        setNotesError("Not signed in.");
+        return;
+      }
+      await updateRoom(token, eventId, roomId, {
+        notes: notesDraft.trim() || null,
+      });
+      await dispatch(fetchEventsThunk(workspaceId));
+    } catch (err) {
+      setNotesError(apiErrorMessage(err));
+    } finally {
+      setNotesSaving(false);
+    }
+  }, [
+    canManageRoom,
+    dispatch,
+    eventId,
+    notesDirty,
+    notesDraft,
+    roomId,
+    workspaceId,
+  ]);
 
   const handleFileSelected = useCallback(
     async (selected: File | undefined) => {
@@ -363,9 +410,9 @@ export default function RoomDetailPage() {
   }, [loadCoverage]);
 
   const loadingShell = (message: string) => (
-    <Box minHeight="100vh" bg="bg" px={6} py={10}>
+    <EventContent title="Room" maxW="960px">
       <Text color="gray.500">{message}</Text>
-    </Box>
+    </EventContent>
   );
 
   if (authStatus === "idle" || authStatus === "loading") {
@@ -382,19 +429,17 @@ export default function RoomDetailPage() {
 
   if (!room) {
     return (
-      <Box minHeight="100vh" bg="bg" px={6} py={10}>
-        <VStack align="stretch" maxW="720px" mx="auto" gap={4}>
-          <Text color="gray.500">Room not found.</Text>
-          <BaseButton
-            variety="tertiary"
-            title="Back to event"
-            btnWidth="auto"
-            onClick={() =>
-              router.push(`/workspace/${workspaceId}/event/${eventId}`)
-            }
-          />
-        </VStack>
-      </Box>
+      <EventContent title="Room" maxW="960px">
+        <Text color="gray.500">Room not found.</Text>
+        <BaseButton
+          variety="tertiary"
+          title="Back to zones"
+          btnWidth="auto"
+          onClick={() =>
+            router.push(`/workspace/${workspaceId}/event/${eventId}/zones`)
+          }
+        />
+      </EventContent>
     );
   }
 
@@ -406,52 +451,42 @@ export default function RoomDetailPage() {
   };
 
   return (
-    <Box minHeight="100vh" bg="bg" px={6} py={10}>
-      <VStack align="stretch" maxW="960px" mx="auto" gap={6}>
-        <AssignCoverageModal
-          isOpen={coverageTarget != null}
-          target={coverageTarget}
-          onClose={() => setCoverageTarget(null)}
-          onAssigned={handleCoverageAssigned}
-        />
+    <>
+      <AssignCoverageModal
+        isOpen={coverageTarget != null}
+        target={coverageTarget}
+        onClose={() => setCoverageTarget(null)}
+        onAssigned={handleCoverageAssigned}
+      />
 
-        <HStack justify="space-between" align="center" flexWrap="wrap" gap={3}>
-          <BaseButton
-            variety="tertiary"
-            title="← Back to event"
-            btnWidth="auto"
-            onClick={() =>
-              router.push(`/workspace/${workspaceId}/event/${eventId}`)
-            }
-          />
-          <Text fontSize="sm" color="gray.500">
-            <Link
-              href={`/workspace/${workspaceId}/event/${eventId}`}
-              style={{ textDecoration: "underline" }}
-            >
-              {event.name}
-            </Link>
-            {zone ? ` · ${zone.name}` : ""}
-          </Text>
-        </HStack>
-
-        <BaseCard title={room.name} titleAlign="start" variant="elevated">
-          <HStack flexWrap="wrap" gap={2}>
-            <Badge variant="outline" colorPalette="gray">
+      <EventContent
+        title={room.name}
+        maxW="960px"
+        subtitle={
+          <HStack flexWrap="wrap" gap={2} pt={0.5}>
+            <Badge variant="outline" colorPalette="gray" size="sm">
               {event.name}
             </Badge>
-            {zone ? (
-              <Badge variant="outline" colorPalette="gray">
-                {zone.name}
-              </Badge>
-            ) : (
-              <Badge variant="outline" colorPalette="gray">
-                Unassigned zone
-              </Badge>
-            )}
+            <Badge variant="outline" colorPalette="gray" size="sm">
+              {zone?.name ?? "Unassigned zone"}
+            </Badge>
           </HStack>
-        </BaseCard>
-
+        }
+        headerRight={
+          <BaseButton
+            variety="tertiary"
+            title={zone ? "← Zone" : "← Zones"}
+            btnWidth="auto"
+            onClick={() =>
+              router.push(
+                zone
+                  ? `/workspace/${workspaceId}/event/${eventId}/zones/${zone.id}`
+                  : `/workspace/${workspaceId}/event/${eventId}/zones`,
+              )
+            }
+          />
+        }
+      >
         {coverageActionError ? (
           <Text fontSize="sm" color="red.500">
             {coverageActionError}
@@ -466,51 +501,77 @@ export default function RoomDetailPage() {
 
         <Grid
           w="100%"
-          gap={6}
-          alignItems="stretch"
+          gap={4}
+          alignItems="start"
           templateColumns={{ base: "1fr", lg: "repeat(2, minmax(0, 1fr))" }}
         >
-          <BaseCard title="Room details" titleAlign="start" variant="elevated">
-            <VStack align="stretch" gap={4}>
-              <DetailRow label="Room name" value={room.name} />
+          <BaseCard title="Details" titleAlign="start" variant="outline">
+            <VStack align="stretch" gap={3}>
+              <DetailRow label="Room" value={room.name} />
               <DetailRow label="Zone" value={zone?.name ?? "Unassigned"} />
-              <Box>
-                <Text fontSize="xs" color="gray.500" mb={0.5}>
-                  Description
+              <VStack align="stretch" gap={1.5} pt={1}>
+                <Text fontSize="xs" color="gray.500">
+                  Notes
                 </Text>
-                <Text fontSize="sm" color="gray.500">
-                  No description yet. Room notes and setup details will live
-                  here.
-                </Text>
-              </Box>
+                {canManageRoom ? (
+                  <>
+                    <Textarea
+                      value={notesDraft}
+                      onChange={(e) => setNotesDraft(e.target.value)}
+                      placeholder="Setup cues, access notes, known quirks…"
+                      rows={4}
+                      maxLength={4000}
+                      bg="inputBg"
+                      color="inputFg"
+                      borderColor="inputBorder"
+                      borderWidth="1px"
+                      borderRadius="md"
+                      fontSize="sm"
+                      px={3}
+                      py={2}
+                      resize="vertical"
+                      _placeholder={{ color: "inputPlaceholder" }}
+                      _focus={{
+                        borderColor: "inputFocusBorder",
+                        boxShadow: "inputShadow",
+                      }}
+                    />
+                    <HStack justify="space-between" align="center" gap={2}>
+                      <Text fontSize="xs" color="gray.500">
+                        {notesDirty ? "Unsaved changes" : "Saved"}
+                      </Text>
+                      <BaseButton
+                        variety="tertiary"
+                        title={notesSaving ? "Saving…" : "Save notes"}
+                        btnWidth="auto"
+                        disabled={!notesDirty || notesSaving}
+                        onClick={() => void handleSaveNotes()}
+                      />
+                    </HStack>
+                  </>
+                ) : (
+                  <Text
+                    fontSize="sm"
+                    color={savedNotes ? "text" : "gray.500"}
+                    whiteSpace="pre-wrap"
+                  >
+                    {savedNotes || "No notes yet."}
+                  </Text>
+                )}
+                {notesError ? (
+                  <Text fontSize="sm" color="red.500">
+                    {notesError}
+                  </Text>
+                ) : null}
+              </VStack>
             </VStack>
           </BaseCard>
 
-          <BaseCard
-            title="Guest help link"
-            titleAlign="start"
-            variant="elevated"
-          >
-            <VStack align="stretch" gap={3}>
-              <Text fontSize="sm" color="gray.500">
-                Share, print, or post this link so guests can request AV help
-                from this room.
-              </Text>
-              <RoomCallLinkActions
-                roomName={room.name}
-                callToken={room.callToken}
-                eventName={event.name}
-                zoneName={zone?.name}
-                expanded
-              />
-            </VStack>
-          </BaseCard>
-
-          <BaseCard title="Room coverage" titleAlign="start" variant="elevated">
-            <VStack align="stretch" gap={3}>
-              <HStack justify="space-between" align="center">
-                <Text fontSize="sm" color="gray.500">
-                  Crew notified for help requests in this room.
+          <BaseCard title="Coverage" titleAlign="start" variant="outline">
+            <VStack align="stretch" gap={2}>
+              <HStack justify="space-between" align="center" gap={2}>
+                <Text fontSize="xs" color="gray.500">
+                  Crew notified for help requests here.
                 </Text>
                 <BaseButton
                   variety="tertiary"
@@ -528,131 +589,128 @@ export default function RoomDetailPage() {
                   No coverage assigned yet.
                 </Text>
               ) : (
-                <VStack align="stretch" gap={2}>
+                <VStack align="stretch" gap={1.5}>
                   {coverageRows.map((row) => {
                     const isRemoving = removingMembershipId === row.membershipId;
                     return (
-                      <HStack
+                      <AdminListRow
                         key={row.id}
-                        justify="space-between"
-                        align="center"
-                        gap={2}
-                        py={2}
-                        px={3}
-                        borderWidth={1}
-                        borderColor="cardBorder"
-                        borderRadius="md"
-                        bg="surface"
-                      >
-                        <Text fontSize="sm" color="text" flex={1} truncate>
-                          {coverageLabel(row, roster)}
-                        </Text>
-                        <BaseButton
-                          variety="tertiary"
-                          title={isRemoving ? "Removing…" : "Remove"}
-                          btnWidth="auto"
-                          disabled={isRemoving}
-                          onClick={() =>
-                            void handleRemoveCoverage(row.membershipId)
-                          }
-                        />
-                      </HStack>
+                        title={coverageLabel(row, roster)}
+                        compact
+                        rightElement={
+                          <BaseButton
+                            variety="tertiary"
+                            title={isRemoving ? "Removing…" : "Remove"}
+                            btnWidth="auto"
+                            disabled={isRemoving}
+                            onClick={() =>
+                              void handleRemoveCoverage(row.membershipId)
+                            }
+                          />
+                        }
+                      />
                     );
                   })}
                 </VStack>
               )}
             </VStack>
           </BaseCard>
+        </Grid>
 
-          <BaseCard title="Documents" titleAlign="start" variant="elevated">
-            <VStack align="stretch" gap={4}>
-              <Text fontSize="sm" color="gray.500">
-                Room files by purpose — schedule, reference, or other.
-              </Text>
-              {canUploadFiles ? (
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf,.txt,.zip,image/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
-                  style={{ display: "none" }}
-                  onChange={(e) => void handleFileSelected(e.target.files?.[0])}
-                />
-              ) : null}
-              {ROOM_FILE_CATEGORIES.map((category) => {
-                const categoryFiles = filesByCategory[category];
-                return (
-                  <VStack key={category} align="stretch" gap={2}>
-                    <HStack
-                      justify="space-between"
-                      align="center"
-                      flexWrap="wrap"
-                      gap={2}
-                    >
-                      <Box>
-                        <Text fontSize="sm" fontWeight="semibold" color="text">
-                          {roomFileCategoryLabel(category)}
-                        </Text>
-                        <Text fontSize="xs" color="gray.500">
-                          {roomFileCategoryHint(category)}
-                        </Text>
-                      </Box>
-                      {canUploadFiles ? (
-                        <BaseButton
-                          variety="tertiary"
-                          title={uploading ? "Uploading…" : "Upload"}
-                          btnWidth="auto"
-                          disabled={uploading}
-                          onClick={() => startUpload(category)}
-                        />
-                      ) : null}
-                    </HStack>
-                    {filesLoading ? (
-                      <Text fontSize="sm" color="gray.500">
-                        Loading…
+        <BaseCard title="Guest help link" titleAlign="start" variant="outline">
+          <VStack align="stretch" gap={3}>
+            <Text fontSize="sm" color="gray.500">
+              Share or print so guests can request AV help from this room.
+            </Text>
+            <RoomCallLinkActions
+              roomName={room.name}
+              callToken={room.callToken}
+              eventName={event.name}
+              zoneName={zone?.name}
+              expanded
+            />
+          </VStack>
+        </BaseCard>
+
+        <BaseCard title="Documents" titleAlign="start" variant="outline">
+          <VStack align="stretch" gap={3}>
+            <Text fontSize="sm" color="gray.500">
+              Schedule, reference, and other room files.
+            </Text>
+            {canUploadFiles ? (
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.txt,.zip,image/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+                style={{ display: "none" }}
+                onChange={(e) => void handleFileSelected(e.target.files?.[0])}
+              />
+            ) : null}
+            {ROOM_FILE_CATEGORIES.map((category) => {
+              const categoryFiles = filesByCategory[category];
+              return (
+                <Box
+                  key={category}
+                  borderTopWidth={1}
+                  borderColor="cardBorder"
+                  pt={3}
+                >
+                  <HStack
+                    justify="space-between"
+                    align="center"
+                    flexWrap="wrap"
+                    gap={2}
+                    mb={2}
+                  >
+                    <Box>
+                      <Text fontSize="sm" fontWeight="600" color="text">
+                        {roomFileCategoryLabel(category)}
                       </Text>
-                    ) : categoryFiles.length === 0 ? (
-                      <Text fontSize="sm" color="gray.500">
-                        {category === "SCHEDULE"
-                          ? "No schedule yet."
-                          : "Nothing here yet."}
+                      <Text fontSize="xs" color="gray.500">
+                        {roomFileCategoryHint(category)}
                       </Text>
-                    ) : (
-                      <VStack align="stretch" gap={2}>
-                        {categoryFiles.map((file) => {
-                          const isOpening = openingFileId === file.id;
-                          const isDeleting = deletingFileId === file.id;
-                          const busy =
-                            Boolean(openingFileId) || Boolean(deletingFileId);
-                          const meta = [
-                            formatFileSize(file.sizeBytes),
-                            file.contentType,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ");
-                          return (
-                            <HStack
-                              key={file.id}
-                              justify="space-between"
-                              align="center"
-                              gap={2}
-                              py={2}
-                              px={3}
-                              borderWidth={1}
-                              borderColor="cardBorder"
-                              borderRadius="md"
-                              bg="surface"
-                            >
-                              <Box flex={1} minW={0}>
-                                <Text fontSize="sm" color="text" truncate>
-                                  {file.originalName}
-                                </Text>
-                                {meta ? (
-                                  <Text fontSize="xs" color="gray.500" truncate>
-                                    {meta}
-                                  </Text>
-                                ) : null}
-                              </Box>
-                              <HStack gap={2}>
+                    </Box>
+                    {canUploadFiles ? (
+                      <BaseButton
+                        variety="tertiary"
+                        title={uploading ? "Uploading…" : "Upload"}
+                        btnWidth="auto"
+                        disabled={uploading}
+                        onClick={() => startUpload(category)}
+                      />
+                    ) : null}
+                  </HStack>
+                  {filesLoading ? (
+                    <Text fontSize="sm" color="gray.500">
+                      Loading…
+                    </Text>
+                  ) : categoryFiles.length === 0 ? (
+                    <Text fontSize="sm" color="gray.500">
+                      {category === "SCHEDULE"
+                        ? "No schedule yet."
+                        : "Nothing here yet."}
+                    </Text>
+                  ) : (
+                    <VStack align="stretch" gap={1.5}>
+                      {categoryFiles.map((file) => {
+                        const isOpening = openingFileId === file.id;
+                        const isDeleting = deletingFileId === file.id;
+                        const busy =
+                          Boolean(openingFileId) || Boolean(deletingFileId);
+                        const meta = [
+                          formatFileSize(file.sizeBytes),
+                          file.contentType,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
+                        return (
+                          <AdminListRow
+                            key={file.id}
+                            title={file.originalName}
+                            subtitle={meta || null}
+                            compact
+                            rightElement={
+                              <HStack gap={1}>
                                 <BaseButton
                                   variety="tertiary"
                                   title={isOpening ? "Opening…" : "Open"}
@@ -670,29 +728,23 @@ export default function RoomDetailPage() {
                                   />
                                 ) : null}
                               </HStack>
-                            </HStack>
-                          );
-                        })}
-                      </VStack>
-                    )}
-                  </VStack>
-                );
-              })}
-            </VStack>
-          </BaseCard>
+                            }
+                          />
+                        );
+                      })}
+                    </VStack>
+                  )}
+                </Box>
+              );
+            })}
+          </VStack>
+        </BaseCard>
 
-          <BaseCard
-            title="Physical call button"
-            titleAlign="start"
-            variant="elevated"
-          >
-            <Text fontSize="sm" color="gray.500">
-              Download device config and sideload instructions for in-room
-              hardware buttons. Coming soon.
-            </Text>
-          </BaseCard>
-        </Grid>
-      </VStack>
-    </Box>
+        <Text fontSize="xs" color="gray.500">
+          Physical call button — device config and sideload instructions coming
+          soon.
+        </Text>
+      </EventContent>
+    </>
   );
 }

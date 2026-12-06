@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert } from "react-native";
+import { Alert, StyleSheet, TextInput } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Text, VStack } from "../../../components/ui/layout";
 import { useFocusEffect, useRoute } from "@react-navigation/native";
@@ -17,6 +17,7 @@ import {
   ROOM_FILE_CATEGORIES,
   roomFileCategoryHint,
   roomFileCategoryLabel,
+  updateRoom,
 } from "@av/store";
 
 import { BaseBottomSheet } from "../../../components/BaseBottomSheet";
@@ -84,7 +85,7 @@ function fileTypeIcon(
 export default function RoomDetailScreen() {
   const route = useRoute<RoomDetailRoute>();
   const { workspaceId, eventId, roomId } = route.params;
-  const { muted, text, primary } = useThemeColors();
+  const { muted, text, primary, surface, border } = useThemeColors();
   const [assignCoverageModalOpen, setAssignCoverageModalOpen] = useState(false);
   const [docsSheetOpen, setDocsSheetOpen] = useState(false);
   const [docsSheetCategory, setDocsSheetCategory] =
@@ -97,6 +98,9 @@ export default function RoomDetailScreen() {
   const [openingFileId, setOpeningFileId] = useState<string | null>(null);
   const [sharingFileId, setSharingFileId] = useState<string | null>(null);
   const [deletingFileId, setDeletingFileId] = useState<string | null>(null);
+  const [notesDraft, setNotesDraft] = useState("");
+  const [notesSaving, setNotesSaving] = useState(false);
+  const [notesError, setNotesError] = useState<string | null>(null);
   const filesLoadGenerationRef = useRef(0);
   const filesRoomIdRef = useRef(roomId);
 
@@ -119,7 +123,14 @@ export default function RoomDetailScreen() {
     );
     return ws?.roleRank ?? 0;
   });
-  const canUploadFiles = hasPermissionForRank(roleRank, "event:update");
+  const canManageRoom = hasPermissionForRank(roleRank, "event:update");
+  const canUploadFiles = canManageRoom;
+
+  const roomNotesFromStore = useSelector((state: RootState) => {
+    if (state.events.workspaceId !== workspaceId) return null;
+    const evt = state.events.events.find((entry) => entry.id === eventId);
+    return evt?.rooms.find((entry) => entry.id === roomId)?.notes ?? null;
+  });
 
   const coverageScope = useMemo(
     () => ({ zoneIds: [] as string[], roomIds: [roomId] }),
@@ -178,6 +189,44 @@ export default function RoomDetailScreen() {
       void loadFiles();
     }, [authStatus, loadFiles]),
   );
+
+  useEffect(() => {
+    setNotesDraft(roomNotesFromStore ?? "");
+    setNotesError(null);
+  }, [roomId, roomNotesFromStore]);
+
+  const savedNotes = roomNotesFromStore?.trim() ?? "";
+  const notesDirty = notesDraft.trim() !== savedNotes;
+
+  const handleSaveNotes = useCallback(async () => {
+    if (!canManageRoom || !notesDirty) return;
+    setNotesSaving(true);
+    setNotesError(null);
+    try {
+      const session = await fetchAuthSession();
+      const token = session.tokens?.idToken?.toString();
+      if (!token) {
+        setNotesError("Not signed in.");
+        return;
+      }
+      await updateRoom(token, eventId, roomId, {
+        notes: notesDraft.trim() || null,
+      });
+      await dispatch(fetchEventsThunk(workspaceId));
+    } catch (err) {
+      setNotesError(apiErrorMessage(err));
+    } finally {
+      setNotesSaving(false);
+    }
+  }, [
+    canManageRoom,
+    dispatch,
+    eventId,
+    notesDirty,
+    notesDraft,
+    roomId,
+    workspaceId,
+  ]);
 
   const handleUpload = useCallback(
     async (source: RoomDocumentSource, category: RoomFileCategory) => {
@@ -395,6 +444,48 @@ export default function RoomDetailScreen() {
           <VStack space={3}>
             <DetailRow label="Room name" value={roomName} />
             <DetailRow label="Zone" value={zoneName ?? "Unassigned"} />
+            <VStack space={2}>
+              <Text fontSize="xs" color={muted}>
+                Notes
+              </Text>
+              {canManageRoom ? (
+                <>
+                  <TextInput
+                    value={notesDraft}
+                    onChangeText={setNotesDraft}
+                    placeholder="Setup cues, access notes, known quirks…"
+                    placeholderTextColor={muted}
+                    multiline
+                    textAlignVertical="top"
+                    maxLength={4000}
+                    style={[
+                      notesStyles.input,
+                      {
+                        backgroundColor: surface,
+                        borderColor: border,
+                        color: text,
+                      },
+                    ]}
+                  />
+                  <BaseButton
+                    title={notesSaving ? "Saving…" : "Save notes"}
+                    variety="tertiary"
+                    btnWidth="auto"
+                    isDisabled={!notesDirty || notesSaving}
+                    onPress={() => void handleSaveNotes()}
+                  />
+                </>
+              ) : (
+                <Text fontSize="sm" color={savedNotes ? text : muted}>
+                  {savedNotes || "No notes yet."}
+                </Text>
+              )}
+              {notesError ? (
+                <Text fontSize="sm" color="red.500">
+                  {notesError}
+                </Text>
+              ) : null}
+            </VStack>
           </VStack>
         </BaseCard>
 
@@ -621,3 +712,15 @@ export default function RoomDetailScreen() {
     </>
   );
 }
+
+const notesStyles = StyleSheet.create({
+  input: {
+    minHeight: 96,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+    lineHeight: 20,
+  },
+});

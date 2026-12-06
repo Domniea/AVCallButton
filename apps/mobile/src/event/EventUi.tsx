@@ -32,12 +32,14 @@ export function DetailRow({
 }
 
 export function StaffRow({
+  label,
   email,
   subtitle,
   badge,
   onChangeRole,
 }: {
-  email: string | null;
+  label: string;
+  email?: string | null;
   subtitle?: string;
   badge: string;
   onChangeRole?: () => void;
@@ -47,7 +49,6 @@ export function StaffRow({
   const textColor = useColorModeValue("text", "textDark");
   const muted = useColorModeValue("muted", "mutedDark");
   const [menuOpen, setMenuOpen] = useState(false);
-  const label = email ?? "—";
   const initials = label
     .split(/[@\s._-]+/)
     .filter(Boolean)
@@ -100,9 +101,9 @@ export function StaffRow({
         </HStack>
         <HStack space={1} alignItems="center">
           <BasePill label={badge} variant="outline" />
-          {email ? (
+          {onChangeRole || email ? (
             <IconMoreButton
-              accessibilityLabel={`Actions for ${email}`}
+              accessibilityLabel={`Actions for ${label}`}
               onPress={() => setMenuOpen(true)}
             />
           ) : null}
@@ -112,20 +113,20 @@ export function StaffRow({
       <BaseBottomSheet
         isOpen={menuOpen}
         onClose={() => setMenuOpen(false)}
-        title={email ?? "Staff"}
+        title={label}
         subtitle={subtitle}
-        items={
-          email
+        items={[
+          ...(onChangeRole
             ? [
-                ...(onChangeRole
-                  ? [
-                      {
-                        key: "change-role",
-                        label: "Change role",
-                        onPress: onChangeRole,
-                      },
-                    ]
-                  : []),
+                {
+                  key: "change-role",
+                  label: "Change role",
+                  onPress: onChangeRole,
+                },
+              ]
+            : []),
+          ...(email
+            ? [
                 {
                   key: "copy",
                   label: "Copy email",
@@ -134,8 +135,8 @@ export function StaffRow({
                   },
                 },
               ]
-            : []
-        }
+            : []),
+        ]}
       />
     </>
   );

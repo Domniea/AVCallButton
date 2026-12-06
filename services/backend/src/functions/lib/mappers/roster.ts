@@ -19,7 +19,10 @@ export type EventInviteWithRelations = EventInvite & {
   workspaceRole: WorkspaceRole;
 };
 
-export function eventAssignmentToApi(row: EventAssignmentWithRelations) {
+export function eventAssignmentToApi(
+  row: EventAssignmentWithRelations,
+  displayName: string | null = null,
+) {
   return {
     id: row.id,
     eventId: row.eventId,
@@ -27,6 +30,7 @@ export function eventAssignmentToApi(row: EventAssignmentWithRelations) {
     workspaceRoleId: row.workspaceRoleId,
     userId: row.membership.userId,
     email: row.membership.email,
+    displayName,
     membershipType: row.membership.type,
     eventRank: row.eventRank,
     ...workspaceRoleFields(row.workspaceRole),
@@ -35,7 +39,10 @@ export function eventAssignmentToApi(row: EventAssignmentWithRelations) {
   };
 }
 
-export function eventInviteToApi(row: EventInviteWithRelations) {
+export function eventInviteToApi(
+  row: EventInviteWithRelations,
+  displayName: string | null = null,
+) {
   const email = row.membership?.email ?? row.invite?.email ?? null;
 
   return {
@@ -47,6 +54,7 @@ export function eventInviteToApi(row: EventInviteWithRelations) {
     status: row.status,
     eventRank: row.eventRank,
     email,
+    displayName,
     ...workspaceRoleFields(row.workspaceRole),
     assignedBy: row.assignedBy,
     createdAt: row.createdAt.toISOString(),

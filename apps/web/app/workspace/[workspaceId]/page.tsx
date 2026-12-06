@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Box, VStack, Text, HStack, Badge } from "@chakra-ui/react";
+import { Badge, HStack, Text, VStack } from "@chakra-ui/react";
 import { useParams, useRouter } from "next/navigation";
 import { useSelector, useDispatch } from "react-redux";
 
@@ -11,8 +11,10 @@ import {
   fetchEventsThunk,
   setActiveWorkspace,
 } from "@av/store";
+import { AdminListRow } from "@/components/reusable/AdminListRow";
 import { BaseButton } from "@/components/reusable/BaseButton";
 import { BaseCard } from "@/components/reusable/BaseCard";
+import { PageShell, SectionLabel } from "@/components/reusable/PageShell";
 import { workspaceDisplayName } from "@/lib/workspaceDisplayName";
 import { ViewModeToggle } from "@/components/ViewModeToggle";
 import { useViewMode } from "@/hooks/useViewMode";
@@ -20,7 +22,6 @@ import {
   canAccessAdminDash,
   resolveViewMode,
 } from "@/lib/viewMode";
-import Link from "next/link";
 import CreateEventModal from "./modals/CreateEventModal";
 
 export default function WorkspacePage() {
@@ -84,15 +85,9 @@ export default function WorkspacePage() {
 
   if (authStatus === "idle" || authStatus === "loading") {
     return (
-      <Box
-        height="100vh"
-        bg="bg"
-        display="flex"
-        alignItems="center"
-        justifyContent="center"
-      >
+      <PageShell title="Workspace" maxW="720px">
         <Text color="gray.500">Checking session…</Text>
-      </Box>
+      </PageShell>
     );
   }
 
@@ -115,84 +110,81 @@ export default function WorkspacePage() {
 
   if (workspaceFetchStatus === "loading" && workspaces.length === 0) {
     return (
-      <Box minHeight="100vh" bg="bg" px={6} py={10}>
-        <VStack align="stretch" maxWidth="720px" mx="auto" gap={6}>
-          <Text color="gray.500">Loading workspace…</Text>
-        </VStack>
-      </Box>
+      <PageShell title="Workspace" maxW="720px" backHref="/dashboard">
+        <Text color="gray.500">Loading workspace…</Text>
+      </PageShell>
     );
   }
 
   if (workspaceFetchStatus === "succeeded" && !workspace) {
     return (
-      <Box minHeight="100vh" bg="bg" px={6} py={10}>
-        <VStack align="stretch" maxWidth="720px" mx="auto" gap={6}>
+      <PageShell title="Workspace" maxW="720px" backHref="/dashboard">
+        <BaseCard title="Workspace not found" variant="outline" titleAlign="start">
+          <Text color="gray.500" mb={3} fontSize="sm">
+            You do not have access to this workspace, or the link is invalid.
+          </Text>
           <BaseButton
-            variety="tertiary"
+            btnWidth="auto"
+            title="Back to dashboard"
             onClick={() => router.push("/dashboard")}
-          >
-            Back to dashboard
-          </BaseButton>
-          <BaseCard title="Workspace not found" variant="outline">
-            <Text color="gray.500" mb={4}>
-              You do not have access to this workspace, or the link is invalid.
-            </Text>
-            <BaseButton onClick={() => router.push("/dashboard")}>
-              Back to dashboard
-            </BaseButton>
-          </BaseCard>
-        </VStack>
-      </Box>
+          />
+        </BaseCard>
+      </PageShell>
     );
   }
 
   const canCreateShow = workspace ? canAccessAdminDash(workspace.roleRank) : false;
 
   return (
-    <Box minHeight="100vh" bg="bg" px={6} py={10}>
+    <>
       <CreateEventModal
         isOpen={isCreateEventOpen}
         onClose={() => setIsCreateEventOpen(false)}
       />
-      <VStack align="stretch" maxWidth="720px" mx="auto" gap={6}>
-        {canToggleAdmin && (
-          <ViewModeToggle
-            viewMode={effectiveViewMode}
-            onToggle={onSwitchToCrew}
-          />
-        )}
-
-        <BaseCard
-          title={workspace ? workspaceDisplayName(workspace) : "Workspace"}
-          titleAlign="start"
-          variant="elevated"
-        >
-          {workspace && (
-            <HStack flexWrap="wrap" gap={2} mb={4}>
-              <Badge>{workspace.type}</Badge>
+      <PageShell
+        title={workspace ? workspaceDisplayName(workspace) : "Workspace"}
+        maxW="720px"
+        backHref="/dashboard"
+        backLabel="Dashboard"
+        subtitle={
+          workspace ? (
+            <HStack flexWrap="wrap" gap={2} pt={0.5}>
+              <Badge size="sm">{workspace.type}</Badge>
               {workspace.role != null ? (
-                <Badge colorPalette="blue">{workspace.role}</Badge>
+                <Badge size="sm" colorPalette="blue">
+                  {workspace.role}
+                </Badge>
               ) : (
-                <Badge variant="outline">Role pending</Badge>
+                <Badge size="sm" variant="outline">
+                  Role pending
+                </Badge>
               )}
-              <Text fontSize="sm" color="gray.500">
+              <Text fontSize="xs" color="gray.500">
                 {workspace.eventCount} event
                 {workspace.eventCount === 1 ? "" : "s"}
               </Text>
             </HStack>
-          )}
+          ) : undefined
+        }
+        headerRight={
+          canCreateShow ? (
+            <BaseButton
+              title="Create show"
+              btnWidth="auto"
+              onClick={() => setIsCreateEventOpen(true)}
+            />
+          ) : undefined
+        }
+      >
+        {canToggleAdmin ? (
+          <ViewModeToggle
+            viewMode={effectiveViewMode}
+            onToggle={onSwitchToCrew}
+          />
+        ) : null}
 
-          <Text fontSize="sm" fontWeight="semibold" color="text" mb={2}>
-            Events
-          </Text>
-
-          {canCreateShow && (
-            <Box mb={3}>
-              <BaseButton onClick={() => setIsCreateEventOpen(true)}>
-                Create show
-              </BaseButton>
-            </Box>
-          )}
+        <VStack align="stretch" gap={2}>
+          <SectionLabel>Events</SectionLabel>
 
           {eventsFetchStatus === "loading" && (
             <Text fontSize="sm" color="gray.500">
@@ -207,10 +199,10 @@ export default function WorkspacePage() {
               </Text>
               <BaseButton
                 variety="tertiary"
+                btnWidth="auto"
+                title="Retry"
                 onClick={() => void dispatch(fetchEventsThunk(workspaceId))}
-              >
-                Retry
-              </BaseButton>
+              />
             </VStack>
           )}
 
@@ -220,44 +212,30 @@ export default function WorkspacePage() {
             </Text>
           )}
 
-          {eventsMatchRoute && events.length > 0 && (
-            <VStack align="stretch" gap={2}>
-              {events.map((ev) => (
-                <Link href={`/workspace/${workspaceId}/event/${ev.id}`} key={ev.id}>
-                <Box
-                  key={ev.id}
-                  borderWidth={1}
-                  borderColor="cardBorder"
-                  borderRadius="md"
-                  px={3}
-                  py={2}
-                >
-                  <Text fontSize="sm" fontWeight="medium" color="text">
-                    {ev.name}
-                  </Text>
-                  <Text fontSize="xs" color="gray.500">
-                    {ev.status}
-                    {ev.startTime
-                      ? ` · ${new Date(ev.startTime).toLocaleString()}`
-                      : ""}
-                    {` · ${ev.zones.length} zone${ev.zones.length === 1 ? "" : "s"}`}
-                    {` · ${ev.rooms.length} room${ev.rooms.length === 1 ? "" : "s"}`}
-                  </Text>
-                </Box>
-                </Link>
-              ))}
-            </VStack>
-          )}
-        </BaseCard>
-        <HStack pt={6} w='50%' justifyContent='center' mx='auto'>
-          <BaseButton
-            variety="tertiary"
-            onClick={() => router.push("/dashboard")}
-          >
-            Back
-          </BaseButton>
-        </HStack>
-      </VStack>
-    </Box>
+          {eventsMatchRoute && events.length > 0
+            ? events.map((ev) => {
+                const meta = [
+                  ev.status,
+                  ev.startTime
+                    ? new Date(ev.startTime).toLocaleString()
+                    : null,
+                  `${ev.zones.length} zone${ev.zones.length === 1 ? "" : "s"}`,
+                  `${ev.rooms.length} room${ev.rooms.length === 1 ? "" : "s"}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <AdminListRow
+                    key={ev.id}
+                    title={ev.name}
+                    subtitle={meta}
+                    href={`/workspace/${workspaceId}/event/${ev.id}`}
+                  />
+                );
+              })
+            : null}
+        </VStack>
+      </PageShell>
+    </>
   );
 }

@@ -8,6 +8,7 @@ import { BaseButton } from "../../../components/BaseButton";
 import { LoadingScreen } from "../../../components/LoadingScreen";
 import { ScreenLayout } from "../../../components/ScreenLayout";
 import { EventAlertBoard } from "../../event/EventAlertBoard";
+import { EventPacketCard } from "../../event/EventPacketCard";
 import { LeadSetupChecklist } from "../../event/LeadSetupChecklist";
 import { OverviewPhaseChrome } from "../../event/OverviewPhaseChrome";
 import { PostEventSummary } from "../../event/PostEventSummary";
@@ -15,6 +16,10 @@ import { resolveEventPhase } from "../../event/eventPhase";
 import { unassignedRooms } from "../../event/eventHelpers";
 import { useEventPhaseOverride } from "../../hooks/useEventPhaseOverride";
 import { useEventScreenData } from "../../event/useEventScreenData";
+import {
+  shareEventQrPacketPdf,
+  type PrintableRoomCallSign,
+} from "../../lib/printableRoomCallPdf";
 import type { DashStackParamList } from "../../navigation/types";
 
 type EventDashboardNav = NativeStackNavigationProp<
@@ -29,6 +34,7 @@ export default function EventDashboard() {
   const route = useRoute<EventDashboardRoute>();
   const { workspaceId, eventId } = route.params;
   const [manageOpen, setManageOpen] = useState(false);
+  const [packetBusy, setPacketBusy] = useState(false);
 
   const {
     authStatus,
@@ -78,6 +84,47 @@ export default function EventDashboard() {
   const goStaff = () =>
     navigation.navigate("eventStaff", { workspaceId, eventId });
 
+  const shareQrPacket = () => {
+    if (!event || event.rooms.length === 0 || packetBusy) return;
+    setPacketBusy(true);
+    const zoneNameById = new Map(
+      event.zones.map((z) => [z.id, z.name] as const),
+    );
+    const zoneOrder = new Map(
+      event.zones.map((z, index) => [z.id, index] as const),
+    );
+    const rooms: PrintableRoomCallSign[] = [...event.rooms]
+      .sort((a, b) => {
+        const aZone =
+          a.zoneId == null
+            ? Number.MAX_SAFE_INTEGER
+            : (zoneOrder.get(a.zoneId) ?? Number.MAX_SAFE_INTEGER);
+        const bZone =
+          b.zoneId == null
+            ? Number.MAX_SAFE_INTEGER
+            : (zoneOrder.get(b.zoneId) ?? Number.MAX_SAFE_INTEGER);
+        if (aZone !== bZone) return aZone - bZone;
+        return (
+          (a.sortOrder ?? 0) - (b.sortOrder ?? 0) ||
+          a.name.localeCompare(b.name)
+        );
+      })
+      .map((room) => ({
+        roomName: room.name,
+        callToken: room.callToken,
+        eventName: event.name,
+        zoneName: room.zoneId
+          ? (zoneNameById.get(room.zoneId) ?? null)
+          : null,
+      }));
+
+    void shareEventQrPacketPdf({ eventName: event.name, rooms })
+      .catch((err) => {
+        console.error("Failed to share event QR packet:", err);
+      })
+      .finally(() => setPacketBusy(false));
+  };
+
   const setupChecks = [
     {
       id: "spaces",
@@ -120,11 +167,18 @@ export default function EventDashboard() {
         />
 
         {phase === "pre" ? (
-          <LeadSetupChecklist
-            checks={setupChecks}
-            onManageZones={goZones}
-            onManageStaff={goStaff}
-          />
+          <>
+            <LeadSetupChecklist
+              checks={setupChecks}
+              onManageZones={goZones}
+              onManageStaff={goStaff}
+            />
+            <EventPacketCard
+              eventName={event.name}
+              rooms={event.rooms}
+              zones={event.zones}
+            />
+          </>
         ) : null}
 
         {phase === "live" ? (
@@ -133,6 +187,11 @@ export default function EventDashboard() {
               workspaceId={workspaceId}
               eventId={eventId}
               enabled={authStatus === "authenticated"}
+            />
+            <EventPacketCard
+              eventName={event.name}
+              rooms={event.rooms}
+              zones={event.zones}
             />
             <BaseButton
               title="Manage"
@@ -154,6 +213,11 @@ export default function EventDashboard() {
               workspaceId={workspaceId}
               eventId={eventId}
               enabled={authStatus === "authenticated"}
+            />
+            <EventPacketCard
+              eventName={event.name}
+              rooms={event.rooms}
+              zones={event.zones}
             />
             <BaseButton
               title="Manage"
@@ -179,6 +243,16 @@ export default function EventDashboard() {
             key: "staff",
             label: "Staff",
             onPress: goStaff,
+          },
+          {
+            key: "packet",
+            label: packetBusy
+              ? "Preparing QR packet…"
+              : event.rooms.length === 0
+                ? "QR packet (no rooms)"
+                : `Share QR packet (${event.rooms.length})`,
+            onPress: shareQrPacket,
+            isDisabled: packetBusy || event.rooms.length === 0,
           },
         ]}
       />

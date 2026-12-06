@@ -11,6 +11,7 @@ import {
 import { normalizeEmail } from "../lib/email";
 import { prisma } from "../lib/prisma";
 import {
+  clearUserAvatar,
   getUserProfile,
   presignAvatarUrl,
   pushPrefsFromProfile,
@@ -22,6 +23,7 @@ import {
   unauthorized,
 } from "../lib/responses";
 import {
+  deleteObject,
   objectExists,
   presignPutObject,
   uploadsBucketName,
@@ -52,6 +54,30 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
     const email = normalizeEmail(claims.email);
     const method = (event.requestContext.http?.method ?? "POST").toUpperCase();
     const path = event.rawPath ?? event.requestContext.http?.path ?? "";
+
+    // DELETE /me/avatar — clear profile photo
+    if (method === "DELETE") {
+      try {
+        const { previousAvatarKey } = await clearUserAvatar(prisma, userId);
+        if (previousAvatarKey) {
+          await deleteObject({
+            bucket: uploadsBucketName(),
+            key: previousAvatarKey,
+          });
+        }
+      } catch (error) {
+        if (error instanceof Error && error.message === "PROFILE_REQUIRED") {
+          return badRequest("Set a display name before updating a photo");
+        }
+        throw error;
+      }
+
+      return {
+        statusCode: 200,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(await meWithAvatar(userId, email)),
+      };
+    }
 
     if (method !== "POST") return badRequest("Method not allowed");
     if (!event.body) return badRequest("Missing request body");
@@ -116,11 +142,17 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
     if (!exists) return badRequest("Upload not found in storage");
 
     try {
-      await setUserAvatar(prisma, {
+      const { previousAvatarKey } = await setUserAvatar(prisma, {
         userId,
         avatarKey: key,
         avatarContentType: contentType,
       });
+      if (previousAvatarKey) {
+        await deleteObject({
+          bucket: uploadsBucketName(),
+          key: previousAvatarKey,
+        });
+      }
     } catch (error) {
       if (error instanceof Error && error.message === "PROFILE_REQUIRED") {
         return badRequest("Set a display name before uploading a photo");

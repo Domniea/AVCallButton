@@ -40,6 +40,7 @@ export function ApiStack({ stack }: StackContext) {
       "PUT /me": "src/functions/me/index.handler",
       "POST /me/avatar": "src/functions/me/avatar.handler",
       "POST /me/avatar/complete": "src/functions/me/avatar.handler",
+      "DELETE /me/avatar": "src/functions/me/avatar.handler",
       "GET /me/push-prefs": "src/functions/me/pushPrefs.handler",
       "PUT /me/push-prefs": "src/functions/me/pushPrefs.handler",
       "DELETE /account": "src/functions/account/delete.handler",

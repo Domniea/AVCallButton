@@ -1,18 +1,30 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Box, Flex, HStack, Text, VStack } from "@chakra-ui/react";
 import { useDispatch, useSelector } from "react-redux";
 import { useRouter } from "next/navigation";
 import { fetchAuthSession } from "aws-amplify/auth";
+import { getIdToken } from "@av/auth-client";
 
 import type { AppDispatch, RootState } from "@av/store";
 import { sendTestPush } from "@av/store";
-import { logoutThunk } from "@av/store/src/auth";
+import {
+  completeAvatarUploadThunk,
+  deleteAvatarThunk,
+  logoutThunk,
+  updateMeThunk,
+} from "@av/store/src/auth";
 
 import { BaseButton } from "@/components/reusable/BaseButton";
 import { BaseCard } from "@/components/reusable/BaseCard";
+import { BaseInput } from "@/components/reusable/BaseInput";
+import { UserAvatar } from "@/components/reusable/UserAvatar";
 import { useColorMode } from "@/components/ui/color-mode";
+import {
+  prepareProfileAvatar,
+  uploadProfileAvatarBytes,
+} from "@/lib/profileAvatar";
 import { registerForWebPush } from "@/lib/push/registerWebPush";
 
 type NotificationPermissionState = NotificationPermission | "unsupported";
@@ -30,6 +42,7 @@ export default function AccountPage() {
   const { colorMode, setColorMode } = useColorMode();
   const authStatus = useSelector((state: RootState) => state.auth.status);
   const user = useSelector((state: RootState) => state.auth.user);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [permission, setPermission] = useState<NotificationPermissionState>(
     "default",
@@ -38,6 +51,12 @@ export default function AccountPage() {
   const [testStatus, setTestStatus] = useState<string | null>(null);
   const [isEnabling, setIsEnabling] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
+
+  const [displayNameDraft, setDisplayNameDraft] = useState("");
+  const [profileStatus, setProfileStatus] = useState<string | null>(null);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (authStatus === "unauthenticated") {
@@ -49,6 +68,19 @@ export default function AccountPage() {
     setPermission(readNotificationPermission());
   }, []);
 
+  useEffect(() => {
+    setDisplayNameDraft(user?.displayName ?? "");
+  }, [user?.displayName]);
+
+  useEffect(() => {
+    return () => {
+      if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
+    };
+  }, [localPreviewUrl]);
+
+  const headerName =
+    user?.displayName?.trim() || user?.email || user?.id || "Account";
+
   const onLogout = async () => {
     try {
       await dispatch(logoutThunk()).unwrap();
@@ -57,6 +89,92 @@ export default function AccountPage() {
       console.error("Logout failed:", err);
     }
   };
+
+  const onSaveDisplayName = useCallback(() => {
+    const next = displayNameDraft.trim().replace(/\s+/g, " ");
+    if (next.length < 1 || next.length > 80) {
+      setProfileStatus("Name must be 1–80 characters.");
+      return;
+    }
+    setSavingProfile(true);
+    setProfileStatus(null);
+    void dispatch(updateMeThunk({ displayName: next }))
+      .unwrap()
+      .then(() =>
+        setProfileStatus("Saved. New chat messages will use this name."),
+      )
+      .catch((err: unknown) => {
+        setProfileStatus(
+          typeof err === "string" ? err : "Could not save display name.",
+        );
+      })
+      .finally(() => setSavingProfile(false));
+  }, [dispatch, displayNameDraft]);
+
+  const onPickPhoto = useCallback(() => {
+    setProfileStatus(null);
+    fileInputRef.current?.click();
+  }, []);
+
+  const onFileSelected = useCallback(
+    async (file: File | undefined) => {
+      if (!file) return;
+      setUploadingPhoto(true);
+      setProfileStatus(null);
+      try {
+        const prepared = await prepareProfileAvatar(file);
+        setLocalPreviewUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return prepared.previewUrl;
+        });
+        const token = await getIdToken();
+        if (!token) throw new Error("No access token");
+        const uploaded = await uploadProfileAvatarBytes(token, prepared);
+        await dispatch(completeAvatarUploadThunk(uploaded)).unwrap();
+        setProfileStatus("Profile photo updated.");
+        setLocalPreviewUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return null;
+        });
+      } catch (err: unknown) {
+        setProfileStatus(
+          typeof err === "string"
+            ? err
+            : err instanceof Error
+              ? err.message
+              : "Could not update profile photo.",
+        );
+      } finally {
+        setUploadingPhoto(false);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+      }
+    },
+    [dispatch],
+  );
+
+  const onRemovePhoto = useCallback(() => {
+    setUploadingPhoto(true);
+    setProfileStatus(null);
+    void dispatch(deleteAvatarThunk())
+      .unwrap()
+      .then(() => {
+        setLocalPreviewUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return null;
+        });
+        setProfileStatus("Profile photo removed.");
+      })
+      .catch((err: unknown) => {
+        setProfileStatus(
+          typeof err === "string"
+            ? err
+            : err instanceof Error
+              ? err.message
+              : "Could not remove profile photo.",
+        );
+      })
+      .finally(() => setUploadingPhoto(false));
+  }, [dispatch]);
 
   const onEnableNotifications = useCallback(async () => {
     setIsEnabling(true);
@@ -156,6 +274,8 @@ export default function AccountPage() {
     return null;
   }
 
+  const avatarPreview = localPreviewUrl ?? user?.avatarUrl ?? null;
+
   return (
     <Box minHeight="100vh" bg="bg" px={6} py={10}>
       <VStack align="stretch" maxWidth="640px" mx="auto" gap={6}>
@@ -187,6 +307,85 @@ export default function AccountPage() {
             </BaseButton>
           </HStack>
         </Flex>
+
+        <BaseCard title="Profile" titleAlign="start" variant="outline">
+          <VStack align="stretch" gap={4}>
+            <VStack align="center" gap={3}>
+              <UserAvatar
+                name={headerName}
+                imageUri={avatarPreview}
+                size={96}
+              />
+              <HStack gap={2} flexWrap="wrap" justify="center">
+                <BaseButton
+                  variety="tertiary"
+                  btnWidth="auto"
+                  disabled={uploadingPhoto}
+                  onClick={onPickPhoto}
+                >
+                  {uploadingPhoto
+                    ? "Uploading…"
+                    : user?.avatarUrl || localPreviewUrl
+                      ? "Change photo"
+                      : "Add photo"}
+                </BaseButton>
+                {user?.avatarUrl || localPreviewUrl ? (
+                  <BaseButton
+                    variety="tertiary"
+                    btnWidth="auto"
+                    disabled={uploadingPhoto}
+                    onClick={onRemovePhoto}
+                  >
+                    Remove photo
+                  </BaseButton>
+                ) : null}
+              </HStack>
+              <Text fontSize="xs" color="gray.500" textAlign="center">
+                Shown next to your name in chat. Square crop is applied
+                automatically.
+              </Text>
+            </VStack>
+
+            <VStack align="stretch" gap={2}>
+              <Text fontSize="sm" fontWeight="600" color="text">
+                Display name
+              </Text>
+              <BaseInput
+                value={displayNameDraft}
+                onChange={(e) => setDisplayNameDraft(e.target.value)}
+                placeholder="First Last"
+                autoComplete="name"
+              />
+              <Text fontSize="xs" color="gray.500">
+                Shown in group chat as first name + last initial (e.g. Sevro B.).
+              </Text>
+              <HStack>
+                <BaseButton
+                  variety="primary"
+                  btnWidth="auto"
+                  disabled={savingProfile}
+                  onClick={onSaveDisplayName}
+                >
+                  {savingProfile ? "Saving…" : "Save name"}
+                </BaseButton>
+              </HStack>
+            </VStack>
+
+            {profileStatus ? (
+              <Text fontSize="sm" color="text">
+                {profileStatus}
+              </Text>
+            ) : null}
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+              style={{ display: "none" }}
+              onChange={(e) => void onFileSelected(e.target.files?.[0])}
+            />
+          </VStack>
+        </BaseCard>
 
         <BaseCard title="Appearance" titleAlign="start" variant="outline">
           <Text fontSize="sm" color="gray.500" mb={4}>
@@ -252,12 +451,6 @@ export default function AccountPage() {
               </Text>
             )}
           </VStack>
-        </BaseCard>
-
-        <BaseCard title="More coming soon" titleAlign="start" variant="outline">
-          <Text fontSize="sm" color="gray.500">
-            Password, profile, and other account settings will live here.
-          </Text>
         </BaseCard>
       </VStack>
     </Box>

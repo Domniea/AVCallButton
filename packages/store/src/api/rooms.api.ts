@@ -17,6 +17,8 @@ export type EventRoom = {
   sortOrder: number;
   eventId: string;
   zoneId: string | null;
+  /** Free-form setup notes; null/omitted when empty. */
+  notes?: string | null;
   createdAt: string;
   updatedAt: string;
   /** Present on room endpoints and event lists; omitted when nested under zone.rooms */
@@ -34,6 +36,8 @@ export type UpdateRoomData = {
   name?: string;
   zoneId?: string | null;
   sortOrder?: number;
+  /** Pass null or "" to clear. */
+  notes?: string | null;
 };
 
 export async function createRoom(

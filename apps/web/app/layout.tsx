@@ -26,7 +26,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className="chakra-theme">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${geistSans.variable} ${geistSans.className} ${geistMono.variable} antialiased`}
       >
         <ClientProviders>{children}</ClientProviders>
       </body>

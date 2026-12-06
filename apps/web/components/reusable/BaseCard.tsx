@@ -15,34 +15,35 @@ interface BaseCardProps extends BoxProps {
 const variants = {
   default: {
     bg: "cardBg",
-    shadow: "card",
+    shadow: "subtle",
     borderRadius: "lg",
-    borderColor: "transparent",
-    borderWidth: 0,
+    borderColor: "cardBorder",
+    borderWidth: 1,
     p: 4,
     color: "text",
   },
   surface: {
     bg: "surface",
-    shadow: "surface",
+    shadow: "none",
     borderRadius: "lg",
     borderColor: "transparent",
     borderWidth: 0,
     p: 4,
     color: "text",
   },
+  /** Prefer outline for admin panels; elevated kept for rare hero surfaces. */
   elevated: {
     bg: "surface",
-    shadow: "outer",
+    shadow: "subtle",
     borderRadius: "lg",
-    borderColor: "transparent",
-    borderWidth: 0,
+    borderColor: "cardBorder",
+    borderWidth: 1,
     p: 4,
     color: "text",
   },
   outline: {
     bg: "surface",
-    shadow: "subtle",
+    shadow: "none",
     borderRadius: "lg",
     borderColor: "cardBorder",
     borderWidth: 1,
@@ -54,7 +55,7 @@ const variants = {
 export const BaseCard: React.FC<BaseCardProps> = ({
   title,
   titleAlign = "center",
-  variant = "default",
+  variant = "outline",
   children,
   ...rest
 }) => {
@@ -69,13 +70,15 @@ export const BaseCard: React.FC<BaseCardProps> = ({
       borderWidth={v.borderWidth}
       p={v.p}
       w="100%"
+      h="fit-content"
       color={v.color}
       {...rest}
     >
       {title && (
         <Text
-          fontSize="lg"
-          fontWeight="bold"
+          fontSize="sm"
+          fontWeight="700"
+          color="text"
           textAlign={titleAlign}
           mb={3}
           minW={0}

@@ -5,10 +5,29 @@ import { Box, HStack, Text, VStack } from "@chakra-ui/react";
 
 type ChatFrameProps = {
   children: ReactNode;
+  /** Fill the EventAppShell content pane instead of a full-viewport frame. */
+  embedded?: boolean;
 };
 
 /** Outer page wash + tall chat window (split or single). */
-export function ChatFrame({ children }: ChatFrameProps) {
+export function ChatFrame({ children, embedded = false }: ChatFrameProps) {
+  if (embedded) {
+    return (
+      <Box
+        flex={1}
+        minH={0}
+        h="100%"
+        display="flex"
+        flexDir="column"
+        overflow="hidden"
+        bg="surfaceElevated"
+        borderTopWidth={0}
+      >
+        {children}
+      </Box>
+    );
+  }
+
   return (
     <Box
       minHeight="100vh"

@@ -39,17 +39,43 @@ export async function upsertUserDisplayName(
 export async function setUserAvatar(
   db: DbClient,
   params: { userId: string; avatarKey: string; avatarContentType: string },
-): Promise<UserProfile> {
+): Promise<{ profile: UserProfile; previousAvatarKey: string | null }> {
   const existing = await getUserProfile(db, params.userId);
   if (!existing) throw new Error("PROFILE_REQUIRED");
 
-  return db.userProfile.update({
+  const previousAvatarKey =
+    existing.avatarKey && existing.avatarKey !== params.avatarKey
+      ? existing.avatarKey
+      : null;
+
+  const profile = await db.userProfile.update({
     where: { userId: params.userId },
     data: {
       avatarKey: params.avatarKey,
       avatarContentType: params.avatarContentType,
     },
   });
+
+  return { profile, previousAvatarKey };
+}
+
+export async function clearUserAvatar(
+  db: DbClient,
+  userId: string,
+): Promise<{ profile: UserProfile; previousAvatarKey: string | null }> {
+  const existing = await getUserProfile(db, userId);
+  if (!existing) throw new Error("PROFILE_REQUIRED");
+
+  const previousAvatarKey = existing.avatarKey;
+  const profile = await db.userProfile.update({
+    where: { userId },
+    data: {
+      avatarKey: null,
+      avatarContentType: null,
+    },
+  });
+
+  return { profile, previousAvatarKey };
 }
 
 export async function presignAvatarUrl(

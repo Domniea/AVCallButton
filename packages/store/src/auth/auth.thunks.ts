@@ -9,6 +9,7 @@ import { fetchAuthSession } from "aws-amplify/auth";
 import {
   completeAvatarUpload,
   deleteAccount,
+  deleteAvatar,
   fetchMe,
   updateMe,
   updatePushPrefs,
@@ -145,6 +146,21 @@ export const completeAvatarUploadThunk = createAsyncThunk<
   } catch (err) {
     console.error("completeAvatarUploadThunk failed:", err);
     return rejectWithValue("Could not save profile photo");
+  }
+});
+
+export const deleteAvatarThunk = createAsyncThunk<
+  AppUser,
+  void,
+  { rejectValue: string }
+>("auth/deleteAvatar", async (_, { rejectWithValue }) => {
+  try {
+    const token = await getIdToken();
+    if (!token) return rejectWithValue("No access token");
+    return toAppUser(await deleteAvatar(token));
+  } catch (err) {
+    console.error("deleteAvatarThunk failed:", err);
+    return rejectWithValue("Could not remove profile photo");
   }
 });
 

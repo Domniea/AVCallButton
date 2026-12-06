@@ -8,6 +8,8 @@ export type RosterAssignment = {
   workspaceRoleId: string;
   userId: string;
   email: string | null;
+  /** Set after the user completes onboarding profile. */
+  displayName?: string | null;
   membershipType: string;
   eventRank: number;
   role: string | null;
@@ -27,6 +29,8 @@ export type RosterPendingInvite = {
   status: string;
   eventRank: number;
   email: string | null;
+  /** Present only if invite is tied to an existing membership with a profile. */
+  displayName?: string | null;
   role: string | null;
   roleRank: number;
   roleName: string;

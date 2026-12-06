@@ -10,6 +10,7 @@ import type { RootState, RosterAssignment, RoomCoverage, ZoneCoverage } from "@a
 import {
   assignRoomCoverage,
   assignZoneCoverage,
+  personLabel,
 } from "@av/store";
 
 import { BaseButton } from "@/components/reusable/BaseButton";
@@ -65,7 +66,11 @@ function RosterOption({
     >
       <Box minW={0}>
         <Text fontSize="sm" color="text" truncate>
-          {assignment.email ?? "No email"}
+          {personLabel({
+            displayName: assignment.displayName,
+            email: assignment.email,
+            fallback: "No email",
+          })}
         </Text>
         <Text fontSize="xs" color="gray.500">
           {subtitle}

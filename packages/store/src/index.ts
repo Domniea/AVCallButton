@@ -22,4 +22,5 @@ export * from "./api/deviceTokens.api";
 export * from "./api/publicCall.api";
 export * from "./api/alerts.api";
 export * from "./permissions";
+export * from "./lib/personLabel";
 

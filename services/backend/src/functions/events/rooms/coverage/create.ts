@@ -3,7 +3,9 @@ import type { APIGatewayProxyHandlerV2WithJWTAuthorizer } from "aws-lambda";
 import { prisma } from "../../../lib/prisma";
 import { authorize } from "../../../lib/authorization";
 import { findEventRosterAssignment } from "../../../lib/events/eventRoster";
+import { roomCoverageToApi } from "../../../lib/mappers/coverage";
 import { badRequest, forbidden, notFound, serverError } from "../../../lib/responses";
+import { displayNamesByUserIds } from "../../../lib/userDisplayNames";
 
 export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
   event,
@@ -65,7 +67,19 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
       },
     });
 
-    return { statusCode: 201, body: JSON.stringify({ coverage }) };
+    const namesByUserId = await displayNamesByUserIds(prisma, [
+      coverage.membership.userId,
+    ]);
+
+    return {
+      statusCode: 201,
+      body: JSON.stringify({
+        coverage: roomCoverageToApi(
+          coverage,
+          namesByUserId.get(coverage.membership.userId) ?? null,
+        ),
+      }),
+    };
   } catch (error) {
     if (error instanceof Error) {
       if (error.message === "NOT_AUTHORIZED") return forbidden("Not a member of this workspace");

@@ -12,7 +12,7 @@ export default function CreateZoneRedirectPage() {
 
   useEffect(() => {
     router.replace(
-      `/workspace/${workspaceId}/event/${eventId}?createZone=1`,
+      `/workspace/${workspaceId}/event/${eventId}/zones?createZone=1`,
     );
   }, [workspaceId, eventId, router]);
 

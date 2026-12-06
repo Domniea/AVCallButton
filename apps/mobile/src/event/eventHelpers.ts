@@ -4,6 +4,7 @@ import type {
   RoomCoverage,
   ZoneCoverage,
 } from "@av/store";
+import { personLabel } from "@av/store";
 
 export type CoverageEntry = RoomCoverage | ZoneCoverage;
 
@@ -31,11 +32,12 @@ export function unassignedRooms(
 }
 
 export function coverageLabel(row: CoverageEntry, roster: RosterAssignment[]) {
-  const rosterEmail = roster.find(
-    (a) => a.membershipId === row.membershipId,
-  )?.email;
-  const email = row.membership.email ?? rosterEmail ?? "Staff";
-  return `${email} · rank ${row.eventRank}`;
+  const rosterRow = roster.find((a) => a.membershipId === row.membershipId);
+  const label = personLabel({
+    displayName: row.membership.displayName ?? rosterRow?.displayName,
+    email: row.membership.email ?? rosterRow?.email,
+  });
+  return `${label} · rank ${row.eventRank}`;
 }
 
 export function mergeCoverageRow<T extends CoverageEntry>(

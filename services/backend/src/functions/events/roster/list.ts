@@ -13,6 +13,7 @@ import {
   eventAssignmentToApi,
   eventInviteToApi,
 } from "../../lib/mappers/roster";
+import { displayNamesByUserIds } from "../../lib/userDisplayNames";
 
 export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
   event,
@@ -60,11 +61,28 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
       },
     });
 
+    const namesByUserId = await displayNamesByUserIds(prisma, [
+      ...eventAssignments.map((row) => row.membership.userId),
+      ...eventInvites.map((row) => row.membership?.userId),
+    ]);
+
     return {
       statusCode: 200,
       body: JSON.stringify({
-        assignments: eventAssignments.map(eventAssignmentToApi),
-        pendingInvites: eventInvites.map(eventInviteToApi),
+        assignments: eventAssignments.map((row) =>
+          eventAssignmentToApi(
+            row,
+            namesByUserId.get(row.membership.userId) ?? null,
+          ),
+        ),
+        pendingInvites: eventInvites.map((row) =>
+          eventInviteToApi(
+            row,
+            row.membership?.userId
+              ? (namesByUserId.get(row.membership.userId) ?? null)
+              : null,
+          ),
+        ),
       }),
     };
   } catch (error) {

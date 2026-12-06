@@ -18,7 +18,11 @@ import type {
   RoomCoverage,
   ZoneCoverage,
 } from "@av/store";
-import { assignRoomCoverage, assignZoneCoverage } from "@av/store";
+import {
+  assignRoomCoverage,
+  assignZoneCoverage,
+  personLabel,
+} from "@av/store";
 
 import { BaseButton } from "../../../components/BaseButton";
 
@@ -76,7 +80,11 @@ function RosterOption({
       >
         <Box flex={1}>
           <Text fontSize="sm" color={textColor} numberOfLines={1}>
-            {assignment.email ?? "No email"}
+            {personLabel({
+              displayName: assignment.displayName,
+              email: assignment.email,
+              fallback: "No email",
+            })}
           </Text>
           <Text fontSize="xs" color={muted}>
             {subtitle}

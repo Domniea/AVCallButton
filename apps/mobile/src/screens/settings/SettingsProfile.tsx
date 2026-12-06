@@ -5,6 +5,7 @@ import { getIdToken } from "@av/auth-client";
 import type { AppDispatch, RootState } from "@av/store";
 import {
   completeAvatarUploadThunk,
+  deleteAvatarThunk,
   updateMeThunk,
 } from "@av/store/src/auth";
 import {
@@ -107,6 +108,24 @@ export default function SettingsProfile() {
     [dispatch],
   );
 
+  const onRemovePhoto = useCallback(() => {
+    setUploadingPhoto(true);
+    setProfileStatus(null);
+    void dispatch(deleteAvatarThunk())
+      .unwrap()
+      .then(() => setProfileStatus("Profile photo removed."))
+      .catch((err: unknown) => {
+        setProfileStatus(
+          typeof err === "string"
+            ? err
+            : err instanceof Error
+              ? err.message
+              : "Could not remove profile photo.",
+        );
+      })
+      .finally(() => setUploadingPhoto(false));
+  }, [dispatch]);
+
   return (
     <ScreenLayout title="Profile" showBack showMenu={false} maxW="640">
       <BaseCard variant="elevated">
@@ -116,19 +135,30 @@ export default function SettingsProfile() {
             imageUri={user?.avatarUrl}
             size={96}
           />
-          <BaseButton
-            title={
-              uploadingPhoto
-                ? "Uploading…"
-                : user?.avatarUrl
-                  ? "Change photo"
-                  : "Add photo"
-            }
-            variety="tertiary"
-            btnWidth="auto"
-            isDisabled={uploadingPhoto}
-            onPress={onChangePhoto}
-          />
+          <HStack space={2} flexWrap="wrap" justifyContent="center">
+            <BaseButton
+              title={
+                uploadingPhoto
+                  ? "Uploading…"
+                  : user?.avatarUrl
+                    ? "Change photo"
+                    : "Add photo"
+              }
+              variety="tertiary"
+              btnWidth="auto"
+              isDisabled={uploadingPhoto}
+              onPress={onChangePhoto}
+            />
+            {user?.avatarUrl ? (
+              <BaseButton
+                title="Remove photo"
+                variety="tertiary"
+                btnWidth="auto"
+                isDisabled={uploadingPhoto}
+                onPress={onRemovePhoto}
+              />
+            ) : null}
+          </HStack>
         </VStack>
       </BaseCard>
 

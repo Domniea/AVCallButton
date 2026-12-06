@@ -259,6 +259,8 @@ model EventRoom {
   zoneId    String?
   callToken String   @unique @default(uuid())
   name      String
+  /// Free-form setup / ops notes for the room (lead-editable).
+  notes     String?
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -4,11 +4,24 @@ import { prisma } from "../../lib/prisma";
 import { authorize } from "../../lib/authorization";
 import { badRequest, forbidden, notFound, serverError } from "../../lib/responses";
 
+const MAX_NOTES_LENGTH = 4000;
+
 function parseRoomName(value: unknown): string | null {
   if (value === undefined) return null;
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > 100) return null;
+  return trimmed;
+}
+
+/** Empty / whitespace clears notes (null). */
+function parseRoomNotes(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (trimmed.length > MAX_NOTES_LENGTH) return undefined;
   return trimmed;
 }
 
@@ -40,7 +53,12 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
     if (!room) return notFound("Room not found");
     await authorize(userId, room.event.workspaceId, "event:update");
 
-    const updates: { name?: string; zoneId?: string | null; sortOrder?: number } = {};
+    const updates: {
+      name?: string;
+      zoneId?: string | null;
+      sortOrder?: number;
+      notes?: string | null;
+    } = {};
 
     if (Object.prototype.hasOwnProperty.call(body, "name")) {
       const name = parseRoomName(body.name);
@@ -68,6 +86,12 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
         return badRequest("Invalid sortOrder");
       }
       updates.sortOrder = body.sortOrder;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(body, "notes")) {
+      const notes = parseRoomNotes(body.notes);
+      if (notes === undefined) return badRequest("Invalid notes");
+      updates.notes = notes;
     }
 
     if (!Object.keys(updates).length) return badRequest("No valid fields to update");

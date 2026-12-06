@@ -39,3 +39,8 @@ export function guestCallQrFilename(roomName: string): string {
 export function guestCallPdfFilename(roomName: string): string {
   return guestCallQrFilename(roomName).replace(/\.png$/, ".pdf");
 }
+
+export function eventQrPacketFilename(eventName: string): string {
+  const slug = sanitizeFilenamePart(eventName) || "event";
+  return `${slug}-qr-packet.pdf`;
+}

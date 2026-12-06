@@ -154,6 +154,9 @@ After role chooser: attendee path gets categories (AV / lights / furniture / tem
 - Department routing / House SMS pools  
 - Crew tab (coverage manage) — drawer may be enough  
 - Web crew-dash parity  
+- Web event AppShell polish (alert board live parity, Reports, Crew nav — parked)  
+- Event-scoped uploaded docs API (`File` with roomId null) — Overview packet panel already has QR pack download; uploads next  
+- Schedule toolset stays separate from QR packet / event docs buckets  
 
 ---
 
@@ -181,7 +184,8 @@ After role chooser: attendee path gets categories (AV / lights / furniture / tem
 - [x] Swipe to hide DMs (per-user; history kept; resurfaces on new message / reopen)  
 - [x] Profile display name + chat sender labels (first + last initial) + initials avatar  
 - [x] Post-auth profile onboarding gate (name required; photo picker preview)  
-- [ ] P1 Persist profile photo (S3 avatar upload; replace initials when set)  
+- [x] P1 Persist profile photo (S3 avatar upload; replace initials when set)  
+      — also: remove photo, web Account profile UI, drawer avatar  
 - [x] P1 Push deep link (alert → room detail; chat → thread)  
 - [ ] P1 Smarter lead defaults (after mute learns from real use)  
 - [ ] P2 Auto-claim / hide Claim for solo coverage (Need backup still shown)  

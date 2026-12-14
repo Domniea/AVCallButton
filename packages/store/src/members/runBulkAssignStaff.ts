@@ -28,10 +28,12 @@ export type RunBulkAssignStaffArgs = {
   workspaceId: string;
   eventId: string;
   emails: string[];
-  /** Invite level for emails not yet in the workspace (WS + event). */
-  inviteRank: number;
-  /** Event rank for existing members / pending WS invites (capped by their WS role). */
-  eventRank: number;
+  /**
+   * Batch level for this event.
+   * New/external: workspace role + event rank (mirrored).
+   * Already in workspace: event rank only (capped by their WS role).
+   */
+  rank: number;
   /** Normalized emails already assigned or pending on this event. */
   alreadyOnRoster: Iterable<string>;
   onProgress?: (
@@ -113,40 +115,53 @@ export async function runBulkAssignStaff(
           lookup.status === "not_found"
             ? {
                 email,
-                eventRank: args.inviteRank,
-                workspaceRoleRank: args.inviteRank,
+                eventRank: args.rank,
+                workspaceRoleRank: args.rank,
               }
-            : {
-                email,
-                // Cap under their workspace ceiling so bulk doesn't fail per-row.
-                eventRank: Math.min(
-                  args.eventRank,
-                  lookup.result.workspaceRoleRank,
-                ),
-              };
+            : lookup.status === "found"
+              ? {
+                  email,
+                  // Cap under their workspace ceiling so bulk doesn't fail per-row.
+                  eventRank: Math.min(
+                    args.rank,
+                    lookup.result.workspaceRoleRank,
+                  ),
+                }
+              : null;
 
-        const { payload, error } = buildAssignStaffPayload(formValues, lookup);
-        if (!payload) {
+        if (!formValues) {
           row = {
             email,
             outcome: "failed",
-            message: error ?? "Could not build assign payload.",
+            message: "Could not resolve workspace membership.",
           };
         } else {
-          const data: AssignStaffData = { ...payload };
-          const response: AssignStaffResponse = await assignStaff(
-            args.token,
-            args.eventId,
-            data,
+          const { payload, error } = buildAssignStaffPayload(
+            formValues,
+            lookup,
           );
-          const status = response.status as AssignStaffApiStatus;
-          row = {
-            email,
-            outcome: "success",
-            status,
-            message: assignStaffSuccessMessage(status, email),
-          };
-          roster.add(email);
+          if (!payload) {
+            row = {
+              email,
+              outcome: "failed",
+              message: error ?? "Could not build assign payload.",
+            };
+          } else {
+            const data: AssignStaffData = { ...payload };
+            const response: AssignStaffResponse = await assignStaff(
+              args.token,
+              args.eventId,
+              data,
+            );
+            const status = response.status as AssignStaffApiStatus;
+            row = {
+              email,
+              outcome: "success",
+              status,
+              message: assignStaffSuccessMessage(status, email),
+            };
+            roster.add(email);
+          }
         }
       } catch (err) {
         row = {

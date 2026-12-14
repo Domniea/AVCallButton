@@ -36,7 +36,8 @@
     "setup:nuke": "bash scripts/setup.sh --nuke",
     "prisma:migrate": "yarn --cwd services/backend prisma:migrate",
     "prisma:generate": "yarn --cwd services/backend prisma:generate",
-    "db:nuke": "yarn --cwd services/backend db:nuke"
+    "db:nuke": "yarn --cwd services/backend db:nuke",
+    "backend:seed": "yarn --cwd services/backend db:seed"
   },
   "dependencies": {
     "@chakra-ui/next-js": "^2.4.2",

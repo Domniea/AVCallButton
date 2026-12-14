@@ -306,6 +306,10 @@ export default function ZonesPage() {
             {unassigned.length > 0 ? (
               <VStack align="stretch" gap={2}>
                 <SectionLabel>Unassigned rooms</SectionLabel>
+                <Text fontSize="xs" color="gray.500">
+                  Open a room to move it into a zone, or open a zone and use
+                  “Add existing rooms”.
+                </Text>
                 {unassigned.map((room) => {
                   const coverageCount = (roomCoverage[room.id] ?? []).length;
                   return (
@@ -317,7 +321,7 @@ export default function ZonesPage() {
                           ? `${coverageCount} staff assigned`
                           : "No coverage yet"
                       }
-                      meta="Not in a zone"
+                      meta="Not in a zone · open to change zone"
                       href={`${base}/room/${room.id}`}
                     />
                   );

@@ -74,6 +74,9 @@ export default function EventZonesScreen() {
   return (
     <>
       <ScreenLayout title="Zones & rooms" subtitle={event.name} maxW="720">
+        <Text fontSize="sm" color={muted} mb={2}>
+          Open a room to move it between zones (or leave it unassigned).
+        </Text>
         <HStack space={2} flexWrap="wrap">
           <BaseButton
             title="+ Add zone"
@@ -172,7 +175,7 @@ export default function EventZonesScreen() {
                       key={room.id}
                       title={room.name}
                       subtitle={subtitle}
-                      meta="Not in a zone"
+                      meta="Not in a zone · open to change zone"
                       onPress={() =>
                         navigation.navigate("roomDetail", {
                           workspaceId,

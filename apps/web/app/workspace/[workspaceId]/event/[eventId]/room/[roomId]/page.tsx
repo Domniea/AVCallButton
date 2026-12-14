@@ -3,7 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
-import { Badge, Box, Grid, HStack, Text, Textarea, VStack } from "@chakra-ui/react";
+import {
+  Badge,
+  Box,
+  Grid,
+  HStack,
+  Text,
+  Textarea,
+  VStack,
+} from "@chakra-ui/react";
 import { fetchAuthSession } from "aws-amplify/auth";
 
 import type { AppDispatch, RootState } from "@av/store";
@@ -38,6 +46,7 @@ import AssignCoverageModal, {
 import { AdminListRow } from "@/components/reusable/AdminListRow";
 import { BaseCard } from "@/components/reusable/BaseCard";
 import { BaseButton } from "@/components/reusable/BaseButton";
+import { BaseSelect } from "@/components/reusable/BaseSelect";
 import { EventContent } from "@/components/event/EventContent";
 import { RoomCallLinkActions } from "@/components/reusable/RoomCallLinkActions";
 
@@ -127,6 +136,9 @@ export default function RoomDetailPage() {
   const [notesDraft, setNotesDraft] = useState("");
   const [notesSaving, setNotesSaving] = useState(false);
   const [notesError, setNotesError] = useState<string | null>(null);
+  const [zoneDraft, setZoneDraft] = useState<string>("");
+  const [zoneSaving, setZoneSaving] = useState(false);
+  const [zoneError, setZoneError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadCategoryRef = useRef<RoomFileCategory>("OTHER");
 
@@ -254,6 +266,43 @@ export default function RoomDetailPage() {
     setNotesDraft(room?.notes ?? "");
     setNotesError(null);
   }, [room?.id, room?.notes]);
+
+  useEffect(() => {
+    setZoneDraft(room?.zoneId ?? "");
+    setZoneError(null);
+  }, [room?.id, room?.zoneId]);
+
+  const zoneDirty = (zoneDraft || "") !== (room?.zoneId ?? "");
+
+  const handleSaveZone = useCallback(async () => {
+    if (!canManageRoom || !zoneDirty) return;
+    setZoneSaving(true);
+    setZoneError(null);
+    try {
+      const session = await fetchAuthSession();
+      const token = session.tokens?.idToken?.toString();
+      if (!token) {
+        setZoneError("Not signed in.");
+        return;
+      }
+      await updateRoom(token, eventId, roomId, {
+        zoneId: zoneDraft.trim() ? zoneDraft.trim() : null,
+      });
+      await dispatch(fetchEventsThunk(workspaceId));
+    } catch (err) {
+      setZoneError(apiErrorMessage(err));
+    } finally {
+      setZoneSaving(false);
+    }
+  }, [
+    canManageRoom,
+    dispatch,
+    eventId,
+    roomId,
+    zoneDirty,
+    zoneDraft,
+    workspaceId,
+  ]);
 
   const filesByCategory = useMemo(() => {
     const grouped: Record<RoomFileCategory, StoredFile[]> = {
@@ -508,7 +557,44 @@ export default function RoomDetailPage() {
           <BaseCard title="Details" titleAlign="start" variant="outline">
             <VStack align="stretch" gap={3}>
               <DetailRow label="Room" value={room.name} />
-              <DetailRow label="Zone" value={zone?.name ?? "Unassigned"} />
+              {canManageRoom ? (
+                <VStack align="stretch" gap={1.5}>
+                  <Text fontSize="xs" color="gray.500">
+                    Zone
+                  </Text>
+                  <BaseSelect
+                    aria-label="Zone"
+                    value={zoneDraft}
+                    onChange={setZoneDraft}
+                    options={[
+                      { value: "", label: "Unassigned" },
+                      ...(event?.zones ?? []).map((z) => ({
+                        value: z.id,
+                        label: z.name,
+                      })),
+                    ]}
+                  />
+                  <HStack justify="space-between" align="center" gap={2}>
+                    <Text fontSize="xs" color="gray.500">
+                      {zoneDirty ? "Unsaved zone change" : "Saved"}
+                    </Text>
+                    <BaseButton
+                      variety="tertiary"
+                      title={zoneSaving ? "Saving…" : "Save zone"}
+                      btnWidth="auto"
+                      disabled={!zoneDirty || zoneSaving}
+                      onClick={() => void handleSaveZone()}
+                    />
+                  </HStack>
+                  {zoneError ? (
+                    <Text fontSize="sm" color="red.500">
+                      {zoneError}
+                    </Text>
+                  ) : null}
+                </VStack>
+              ) : (
+                <DetailRow label="Zone" value={zone?.name ?? "Unassigned"} />
+              )}
               <VStack align="stretch" gap={1.5} pt={1}>
                 <Text fontSize="xs" color="gray.500">
                   Notes

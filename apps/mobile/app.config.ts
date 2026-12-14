@@ -65,6 +65,7 @@ export default function ({ config }: ConfigContext): ExpoConfig {
         foregroundImage: "./assets/adaptive-icon.png",
         backgroundColor: "#12151A",
       },
+      // @ts-expect-error ExpoConfig typings lag this runtime Android option
       edgeToEdgeEnabled: true,
       predictiveBackGestureEnabled: false,
     },

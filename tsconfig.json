@@ -4,18 +4,14 @@
   "include": [],
   "references": [
     {
-      "path": "./apps/mobile"
-    },
-    {
-      "path": "./apps/web"
-    },
-    {
       "path": "./packages/ui"
     }
   ],
   "compilerOptions": {
     "composite": true,
     "skipLibCheck": true,
+    "ignoreDeprecations": "6.0",
+    "baseUrl": ".",
     "paths": {
       "@av/ui": [
         "./packages/ui"
@@ -24,6 +20,5 @@
         "./packages/ui/src/*"
       ]
     }
-  },
-  "extends": "expo/tsconfig.base"
+  }
 }

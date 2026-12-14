@@ -52,6 +52,8 @@ type DrawerItem = {
   leadOnly?: boolean;
   /** Org manager+ only — workspace name, ranks, etc. */
   orgAdminOnly?: boolean;
+  /** INTERNAL workspace members only (org dash / People). */
+  requiresInternalWorkspace?: boolean;
 };
 
 export function AppDrawer() {
@@ -258,14 +260,14 @@ export function AppDrawer() {
       },
       {
         key: "staff",
-        label: "Staff",
+        label: "Event team",
         icon: "people-outline",
         leadOnly: true,
         onPress: () => goTab("dash", "eventStaff"),
       },
       {
         key: "workspaceHome",
-        label: "Workspace",
+        label: "Organization",
         icon: "business-outline",
         requiresInternalWorkspace: true,
         onPress: () =>

@@ -110,7 +110,7 @@ export function useLeadAlertSnooze(eventId: string, enabled = true) {
       {
         key: "4h",
         title: "Snooze 4 hours",
-        hint: "Through the next block of the show",
+        hint: "Through the next block of the event",
         onClick: () => void applyMute(muteUntilForPreset("4h").toISOString()),
       },
       {

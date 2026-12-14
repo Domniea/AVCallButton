@@ -17,6 +17,7 @@
     "chat:backfill": "tsx --env-file=.env scripts/backfillChatThreads.ts",
     "workspace:clone-personal-to-org": "tsx --env-file=.env scripts/clonePersonalToOrg.ts",
     "db:nuke": "tsx --env-file=.env scripts/nuke.ts",
+    "db:seed": "tsx --env-file=.env scripts/seedDemo.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "remove:local": "sst remove --stage local",

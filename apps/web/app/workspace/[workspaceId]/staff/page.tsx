@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Badge, HStack, Text, VStack } from "@chakra-ui/react";
+import { Badge, HStack, Text, Textarea, VStack } from "@chakra-ui/react";
 import { useParams, useRouter } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
 import { getIdToken } from "@av/auth-client";
@@ -9,12 +9,14 @@ import { getIdToken } from "@av/auth-client";
 import type { AppDispatch, Role, RootState, WorkspaceInvite } from "@av/store";
 import {
   ASSIGN_WORKSPACE_ROLE_OPTIONS,
+  BULK_STAFF_EMAIL_CAP,
   canAccessWorkspaceDash,
   createWorkspaceInviteThunk,
   fetchWorkspaceInvitesThunk,
   fetchWorkspaceMembers,
   fetchWorkspacesThunk,
   hasPermissionForRank,
+  parseBulkStaffEmails,
   personLabel,
   resendWorkspaceInviteThunk,
   revokeWorkspaceInviteThunk,
@@ -25,7 +27,6 @@ import {
 import { AdminListRow } from "@/components/reusable/AdminListRow";
 import { BaseButton } from "@/components/reusable/BaseButton";
 import { BaseCard } from "@/components/reusable/BaseCard";
-import { BaseInput } from "@/components/reusable/BaseInput";
 import { BaseModal } from "@/components/reusable/BaseModal";
 import { SectionLabel } from "@/components/reusable/PageShell";
 import { WorkspaceContent } from "@/components/workspace/WorkspaceContent";
@@ -106,9 +107,13 @@ export default function WorkspaceStaffPage() {
   );
 
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRaw, setInviteRaw] = useState("");
   const [inviteRank, setInviteRank] = useState(roleRank.crew);
   const [sendingInvite, setSendingInvite] = useState(false);
+  const [inviteProgress, setInviteProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -118,6 +123,10 @@ export default function WorkspaceStaffPage() {
 
   const pendingInvites =
     invitesWorkspaceId === workspaceId ? invites : [];
+  const invitePreview = useMemo(
+    () => parseBulkStaffEmails(inviteRaw),
+    [inviteRaw],
+  );
 
   const inviteOptions = useMemo(
     () =>
@@ -165,32 +174,60 @@ export default function WorkspaceStaffPage() {
   }, [authStatus, loadMembers]);
 
   const onSendInvite = useCallback(async () => {
-    const email = inviteEmail.trim();
     const role = roleFromRank(inviteRank);
-    if (!email.includes("@")) {
-      setError("Enter a valid email.");
-      return;
-    }
     if (!role) {
       setError("Pick a workspace role.");
+      return;
+    }
+    if (invitePreview.emails.length === 0) {
+      setError("Enter at least one valid email.");
       return;
     }
     setSendingInvite(true);
     setError(null);
     setStatus(null);
+    setInviteProgress({ done: 0, total: invitePreview.emails.length });
+    let sent = 0;
+    let failed = 0;
+    const failures: string[] = [];
     try {
-      await dispatch(
-        createWorkspaceInviteThunk({ workspaceId, email, role }),
-      ).unwrap();
-      setInviteEmail("");
-      setInviteOpen(false);
-      setStatus(`Invite sent to ${email}.`);
-    } catch (err) {
-      setError(typeof err === "string" ? err : "Could not send invite.");
+      for (let i = 0; i < invitePreview.emails.length; i++) {
+        const email = invitePreview.emails[i]!;
+        try {
+          await dispatch(
+            createWorkspaceInviteThunk({ workspaceId, email, role }),
+          ).unwrap();
+          sent += 1;
+        } catch (err) {
+          failed += 1;
+          failures.push(
+            `${email}: ${typeof err === "string" ? err : "failed"}`,
+          );
+        }
+        setInviteProgress({
+          done: i + 1,
+          total: invitePreview.emails.length,
+        });
+      }
+      setInviteRaw("");
+      if (failed === 0) {
+        setInviteOpen(false);
+        setStatus(
+          sent === 1
+            ? `Invite sent to ${invitePreview.emails[0]}.`
+            : `Invites sent to ${sent} people.`,
+        );
+      } else if (sent === 0) {
+        setError(failures.slice(0, 3).join(" · ") || "Could not send invites.");
+      } else {
+        setStatus(`Sent ${sent}, failed ${failed}.`);
+        setError(failures.slice(0, 3).join(" · "));
+      }
     } finally {
+      setInviteProgress(null);
       setSendingInvite(false);
     }
-  }, [dispatch, inviteEmail, inviteRank, workspaceId]);
+  }, [dispatch, invitePreview.emails, inviteRank, workspaceId]);
 
   const runInviteAction = useCallback(
     async (row: WorkspaceInvite, action: "resend" | "revoke") => {
@@ -234,23 +271,49 @@ export default function WorkspaceStaffPage() {
     <>
       <BaseModal
         isOpen={inviteOpen}
-        onClose={() => setInviteOpen(false)}
+        onClose={() => {
+          if (sendingInvite) return;
+          setInviteOpen(false);
+        }}
         title="Invite to organization"
+        size="lg"
       >
         <BaseModal.Body>
           <VStack align="stretch" gap={3}>
             <Text fontSize="sm" color="gray.500">
-              Org membership invite. Event staffing still happens from an
-              event’s Staff screen.
+              Invites them as internal organization members — ongoing access to
+              org tools. One email or paste several (newlines, commas, or CSV).
+              Up to {BULK_STAFF_EMAIL_CAP}. To add someone only for one event,
+              use that event’s team instead.
             </Text>
-            <BaseInput
-              label="Email"
-              value={inviteEmail}
-              onChange={(e) => setInviteEmail(e.target.value)}
-              placeholder="teammate@example.com"
-              type="email"
-              autoComplete="email"
-            />
+            <VStack align="stretch" gap={1}>
+              <Text fontSize="sm" fontWeight="600" color="text">
+                Email{invitePreview.emails.length > 1 ? "s" : ""}
+              </Text>
+              <Textarea
+                value={inviteRaw}
+                onChange={(e) => setInviteRaw(e.target.value)}
+                placeholder={"teammate@example.com\nor paste a list…"}
+                minH="100px"
+                disabled={sendingInvite}
+                bg="surface"
+                borderColor="cardBorder"
+              />
+            </VStack>
+            {inviteRaw.trim() ? (
+              <Text fontSize="sm" color="gray.500">
+                {invitePreview.emails.length} ready
+                {invitePreview.duplicatesRemoved
+                  ? ` · ${invitePreview.duplicatesRemoved} duplicate${invitePreview.duplicatesRemoved === 1 ? "" : "s"} removed`
+                  : ""}
+                {invitePreview.invalid.length
+                  ? ` · ${invitePreview.invalid.length} invalid`
+                  : ""}
+                {invitePreview.truncated
+                  ? ` · capped at ${BULK_STAFF_EMAIL_CAP}`
+                  : ""}
+              </Text>
+            ) : null}
             <VStack align="stretch" gap={1.5}>
               <Text fontSize="sm" fontWeight="600" color="text">
                 Workspace role
@@ -261,6 +324,11 @@ export default function WorkspaceStaffPage() {
                 onChange={setInviteRank}
               />
             </VStack>
+            {inviteProgress ? (
+              <Text fontSize="sm" color="gray.500">
+                Inviting {inviteProgress.done} / {inviteProgress.total}…
+              </Text>
+            ) : null}
             {error && inviteOpen ? (
               <Text fontSize="sm" color="red.500">
                 {error}
@@ -274,30 +342,37 @@ export default function WorkspaceStaffPage() {
             type="button"
             title="Cancel"
             btnWidth="auto"
+            disabled={sendingInvite}
             onClick={() => setInviteOpen(false)}
           />
           <BaseButton
             variety="primary"
             type="button"
-            title={sendingInvite ? "Sending…" : "Send invite"}
+            title={
+              sendingInvite
+                ? "Sending…"
+                : invitePreview.emails.length > 1
+                  ? `Invite ${invitePreview.emails.length}`
+                  : "Send invite"
+            }
             btnWidth="auto"
-            disabled={sendingInvite}
+            disabled={sendingInvite || invitePreview.emails.length === 0}
             onClick={() => void onSendInvite()}
           />
         </BaseModal.Footer>
       </BaseModal>
 
       <WorkspaceContent
-        title="Staff"
+        title="People"
         subtitle={
           isOrg
-            ? "Organization members and pending invites"
-            : "Personal workspaces don’t have org staff — use event Staff for show crew"
+            ? "Internal members of this organization. Externals are added per event."
+            : "Personal workspaces don’t have org people — add event team from an event."
         }
         headerRight={
           canInvite ? (
             <BaseButton
-              title="Invite"
+              title="Invite to organization"
               btnWidth="auto"
               onClick={() => {
                 setError(null);
@@ -321,8 +396,8 @@ export default function WorkspaceStaffPage() {
         {!isOrg ? (
           <BaseCard title="Organization only" titleAlign="start" variant="outline">
             <Text fontSize="sm" color="gray.500">
-              Invite teammates from an organization workspace. Here, open an
-              event and use Staff to assign show crew.
+              Internal org invites live on organization workspaces. Open an
+              event and use Event team to add people for that event only.
             </Text>
           </BaseCard>
         ) : null}
@@ -333,8 +408,7 @@ export default function WorkspaceStaffPage() {
             {!canViewMembers ? (
               <Text fontSize="sm" color="gray.500">
                 Managers and owners can view the full member list. You still
-                have access to this Staff tool and other workspace features as
-                they ship.
+                have access to People and other organization tools as they ship.
               </Text>
             ) : null}
             {canViewMembers && membersLoading ? (

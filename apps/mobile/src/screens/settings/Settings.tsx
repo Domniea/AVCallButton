@@ -159,15 +159,15 @@ export default function Settings() {
         />
         {session ? (
           <ListRow
-            title="Current event"
+            title="Event settings"
             subtitle={currentEvent?.name ?? "Manage selected event"}
             onPress={() => navigation.navigate("settingsEvent")}
           />
         ) : null}
         {activeWorkspace && canAccessWorkspaceDash(activeWorkspace) ? (
           <ListRow
-            title={`${workspaceDisplayName(activeWorkspace)} · workspace`}
-            subtitle="Overview, Staff, Settings"
+            title={`${workspaceDisplayName(activeWorkspace)} · organization`}
+            subtitle="Overview, People, Settings"
             onPress={() =>
               navigation.navigate("eventSelector", {
                 workspaceId: activeWorkspace.workspaceId,

@@ -174,6 +174,9 @@ export default function WorkspaceSettings() {
             </Text>
             <Text fontSize="sm" color={muted}>
               {kind}
+              {workspace?.type === "org"
+                ? " — org messaging, files, and invites live here."
+                : " — your events. Org messaging, files, and invites live on organization workspaces."}
             </Text>
           </VStack>
         </HStack>

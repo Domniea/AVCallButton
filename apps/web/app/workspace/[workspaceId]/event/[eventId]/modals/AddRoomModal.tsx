@@ -12,6 +12,7 @@ import { createRoom, fetchEventsThunk } from "@av/store";
 import { BaseInput } from "@/components/reusable/BaseInput";
 import { BaseButton } from "@/components/reusable/BaseButton";
 import { BaseModal } from "@/components/reusable/BaseModal";
+import { BaseSelect } from "@/components/reusable/BaseSelect";
 
 type AddRoomModalProps = {
   isOpen: boolean;
@@ -115,34 +116,19 @@ export default function AddRoomModal({ isOpen, onClose }: AddRoomModalProps) {
             <Text fontFamily="heading" fontSize="md" color="text">
               Zone (optional)
             </Text>
-            <Box
-              borderWidth="1px"
-              borderColor="inputBorder"
-              borderRadius="md"
-              h="52px"
-              bg="inputBg"
-              overflow="hidden"
-            >
-              <select
-                value={zoneId}
-                onChange={(e) => setZoneId(e.target.value)}
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  padding: "0 16px",
-                  border: "none",
-                  background: "transparent",
-                  fontSize: "16px",
-                }}
-              >
-                <option value="">Unassigned</option>
-                {zones.map((zone) => (
-                  <option key={zone.id} value={zone.id}>
-                    {zone.name}
-                  </option>
-                ))}
-              </select>
-            </Box>
+            <BaseSelect
+              aria-label="Zone"
+              size="md"
+              value={zoneId}
+              onChange={setZoneId}
+              options={[
+                { value: "", label: "Unassigned" },
+                ...zones.map((zone) => ({
+                  value: zone.id,
+                  label: zone.name,
+                })),
+              ]}
+            />
             {zones.length === 0 ? (
               <Text fontSize="sm" color="textMuted">
                 No zones yet — room will be unassigned until you create a zone.

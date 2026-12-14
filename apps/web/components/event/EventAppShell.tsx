@@ -26,6 +26,7 @@ import type { RootState } from "@av/store";
 import { UserAvatar } from "@/components/reusable/UserAvatar";
 import { useChatUnreadTotal } from "@/lib/chat/useChatUnreadTotal";
 import { canAccessAdminDash } from "@/lib/viewMode";
+import { workspaceDisplayName } from "@/lib/workspaceDisplayName";
 
 const NAVY = "#101828";
 const NAVY_MUTED = "#98A2B3";
@@ -69,6 +70,7 @@ export function EventAppShell({
     (state: RootState) => state.workspace.workspaces,
   );
   const workspace = workspaces.find((w) => w.workspaceId === workspaceId);
+  const orgLabel = workspace ? workspaceDisplayName(workspace) : "Organization";
   const isLead = canAccessAdminDash(workspace?.roleRank ?? 0);
   const chatUnread = useChatUnreadTotal(workspaceId, eventId, true);
 
@@ -103,16 +105,17 @@ export function EventAppShell({
     },
     {
       key: "staff",
-      label: "Staff",
+      label: "Event team",
       href: `${base}/staff`,
       icon: LuUsers,
       leadOnly: true,
     },
     {
-      key: "settings",
-      label: "Account",
-      href: "/account",
+      key: "event-settings",
+      label: "Event settings",
+      href: `${base}/settings`,
       icon: LuSettings,
+      leadOnly: true,
     },
   ].filter((item) => !item.leadOnly || isLead);
 
@@ -140,7 +143,7 @@ export function EventAppShell({
             AV Call Button
           </Text>
           <Text fontSize="xs" color={NAVY_MUTED} mt={0.5}>
-            Event ops
+            Event
           </Text>
         </Box>
 
@@ -205,7 +208,7 @@ export function EventAppShell({
           _hover={{ bg: "rgba(255,255,255,0.06)", color: "white" }}
           onClick={() => router.push(`/workspace/${workspaceId}`)}
         >
-          Switch event
+          Back to organization
         </Box>
       </Box>
 
@@ -230,9 +233,16 @@ export function EventAppShell({
               bg={ACCENT}
               flexShrink={0}
             />
-            <Text fontSize="sm" fontWeight="700" color="text" truncate>
-              {eventName?.trim() || "Event"}
-            </Text>
+            <VStack align="start" gap={0} minW={0}>
+              <Text fontSize="xs" color="gray.500" truncate>
+                {orgLabel}
+                {" › "}
+                Event
+              </Text>
+              <Text fontSize="sm" fontWeight="700" color="text" truncate>
+                {eventName?.trim() || "Event"}
+              </Text>
+            </VStack>
           </HStack>
 
           <HStack

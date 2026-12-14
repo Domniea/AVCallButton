@@ -17,7 +17,7 @@ export type MembershipWithDashboardWorkspace = Membership & {
 };
 
 export type DisplayWorkspaceNameOptions = {
-  /** Precomputed guest label, e.g. "Adam D.'s show". */
+  /** Precomputed guest label, e.g. "Adam D.'s workspace". */
   guestOwnerLabel?: string | null;
 };
 

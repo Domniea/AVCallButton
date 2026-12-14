@@ -10,7 +10,11 @@ import {
   canAccessWorkspaceDash,
   fetchWorkspacesThunk,
   fetchEventsThunk,
+  partitionEventsByPhase,
+  phaseLabel,
+  resolveEventPhase,
   setActiveWorkspace,
+  type EventSummary,
 } from "@av/store";
 import { AdminListRow } from "@/components/reusable/AdminListRow";
 import { BaseButton } from "@/components/reusable/BaseButton";
@@ -25,6 +29,78 @@ import {
 } from "@/lib/viewMode";
 import { workspaceDisplayName } from "@/lib/workspaceDisplayName";
 import CreateEventModal from "./modals/CreateEventModal";
+
+function eventRowMeta(ev: EventSummary): string {
+  return [
+    ev.startTime ? new Date(ev.startTime).toLocaleString() : null,
+    `${ev.zones.length} zone${ev.zones.length === 1 ? "" : "s"}`,
+    `${ev.rooms.length} room${ev.rooms.length === 1 ? "" : "s"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function phaseBadgePalette(
+  phase: ReturnType<typeof resolveEventPhase>,
+): "green" | "orange" | "gray" {
+  if (phase === "live") return "green";
+  if (phase === "pre") return "orange";
+  return "gray";
+}
+
+function EventSection({
+  label,
+  hint,
+  empty,
+  events,
+  workspaceId,
+}: {
+  label: string;
+  hint?: string;
+  empty: string;
+  events: EventSummary[];
+  workspaceId: string;
+}) {
+  return (
+    <VStack align="stretch" gap={2}>
+      <HStack justify="space-between" align="baseline" gap={2}>
+        <SectionLabel>
+          {label}
+          {events.length > 0 ? ` · ${events.length}` : ""}
+        </SectionLabel>
+        {hint ? (
+          <Text fontSize="xs" color="gray.500">
+            {hint}
+          </Text>
+        ) : null}
+      </HStack>
+      {events.length === 0 ? (
+        <Text fontSize="sm" color="gray.500">
+          {empty}
+        </Text>
+      ) : (
+        events.map((ev) => {
+          const phase = resolveEventPhase(ev);
+          return (
+            <AdminListRow
+              key={ev.id}
+              title={ev.name}
+              subtitle={eventRowMeta(ev)}
+              href={`/workspace/${workspaceId}/event/${ev.id}`}
+              rightElement={
+                <Badge size="sm" colorPalette={phaseBadgePalette(phase)}>
+                  {ev.status === "CANCELLED"
+                    ? "Cancelled"
+                    : phaseLabel(phase)}
+                </Badge>
+              }
+            />
+          );
+        })
+      )}
+    </VStack>
+  );
+}
 
 export default function WorkspacePage() {
   const params = useParams();
@@ -163,11 +239,16 @@ export default function WorkspacePage() {
 
   const headerRight = canCreateShow ? (
     <BaseButton
-      title="Create show"
+      title="Create event"
       btnWidth="auto"
       onClick={() => setIsCreateEventOpen(true)}
     />
   ) : undefined;
+
+  const buckets =
+    eventsMatchRoute && events.length > 0
+      ? partitionEventsByPhase(events)
+      : null;
 
   const body = (
     <>
@@ -178,9 +259,7 @@ export default function WorkspacePage() {
         />
       ) : null}
 
-      <VStack align="stretch" gap={2}>
-        <SectionLabel>Events</SectionLabel>
-
+      <VStack align="stretch" gap={5}>
         {eventsFetchStatus === "loading" && (
           <Text fontSize="sm" color="gray.500">
             Loading events…
@@ -204,33 +283,36 @@ export default function WorkspacePage() {
         {eventsMatchRoute && events.length === 0 && (
           <Text fontSize="sm" color="gray.500">
             {showWorkspaceDash
-              ? "No events yet. Use Staff for org members, Settings for workspace preferences."
-              : "No events yet. Open a show you’re assigned to."}
+              ? "No events yet. Invite from People, or create an event to get started."
+              : "No events yet. Open an event you’re assigned to."}
           </Text>
         )}
 
-        {eventsMatchRoute && events.length > 0
-          ? events.map((ev) => {
-              const meta = [
-                ev.status,
-                ev.startTime
-                  ? new Date(ev.startTime).toLocaleString()
-                  : null,
-                `${ev.zones.length} zone${ev.zones.length === 1 ? "" : "s"}`,
-                `${ev.rooms.length} room${ev.rooms.length === 1 ? "" : "s"}`,
-              ]
-                .filter(Boolean)
-                .join(" · ");
-              return (
-                <AdminListRow
-                  key={ev.id}
-                  title={ev.name}
-                  subtitle={meta}
-                  href={`/workspace/${workspaceId}/event/${ev.id}`}
-                />
-              );
-            })
-          : null}
+        {buckets ? (
+          <>
+            <EventSection
+              label="Live"
+              hint="Active now"
+              empty="Nothing live right now."
+              events={buckets.live}
+              workspaceId={workspaceId}
+            />
+            <EventSection
+              label="Upcoming"
+              hint="In setup"
+              empty="No upcoming events."
+              events={buckets.upcoming}
+              workspaceId={workspaceId}
+            />
+            <EventSection
+              label="History"
+              hint="Metrics & post-event"
+              empty="Past events will land here with metrics and wrap-up."
+              events={buckets.history}
+              workspaceId={workspaceId}
+            />
+          </>
+        ) : null}
       </VStack>
     </>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
@@ -9,6 +9,7 @@ import { Badge, Box, HStack, Text, VStack } from "@chakra-ui/react";
 import { getIdToken } from "@av/auth-client";
 import {
   applyInboxRealtimeMessage,
+  CHAT_INBOX_BACKUP_POLL_MS,
   defaultSectionOpen,
   formatMessagePreview,
   formatUpdatedAt,
@@ -56,6 +57,8 @@ export function ChatInboxPanel({
   const events = useSelector((state: RootState) => state.events.events);
 
   const [threads, setThreads] = useState<ChatInboxItem[]>([]);
+  const threadsRef = useRef(threads);
+  threadsRef.current = threads;
   const [status, setStatus] = useState<LoadStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [zonesOpen, setZonesOpen] = useState(true);
@@ -124,11 +127,18 @@ export function ChatInboxPanel({
 
   const onInboxRealtimeMessage = useCallback(
     (message: ChatMessage) => {
-      setThreads((prev) =>
-        applyInboxRealtimeMessage(prev, message, myUserId),
-      );
+      const prev = threadsRef.current;
+      // Hidden / new threads need a full sync (server may unhide on message).
+      if (!prev.some((row) => row.id === message.threadId)) {
+        void loadInbox({ silent: true });
+        return;
+      }
+      const next = applyInboxRealtimeMessage(prev, message, myUserId);
+      if (next === prev) return;
+      threadsRef.current = next;
+      setThreads(next);
     },
-    [myUserId],
+    [loadInbox, myUserId],
   );
 
   useChatInboxRealtime({
@@ -142,25 +152,21 @@ export function ChatInboxPanel({
     if (authStatus !== "authenticated") return;
 
     const tick = () => {
-      void (async () => {
-        try {
-          const token = await getIdToken();
-          if (!token) return;
-          const { threads: nextThreads } = await fetchChatInbox(
-            token,
-            workspaceId,
-            eventId,
-          );
-          setThreads(nextThreads);
-        } catch {
-          // keep silent
-        }
-      })();
+      void loadInbox({ silent: true });
     };
 
-    const timer = setInterval(tick, 10_000);
-    return () => clearInterval(timer);
-  }, [authStatus, workspaceId, eventId]);
+    const timer = setInterval(tick, CHAT_INBOX_BACKUP_POLL_MS);
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") tick();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [authStatus, loadInbox]);
 
   const unreadTotal = threads.reduce((sum, t) => sum + t.unreadCount, 0);
   const grouped = useMemo(() => groupChatInbox(threads), [threads]);

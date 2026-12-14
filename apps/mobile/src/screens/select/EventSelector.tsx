@@ -10,7 +10,12 @@ import {
   canAccessWorkspaceDash,
   fetchWorkspacesThunk,
   fetchEventsThunk,
+  partitionEventsByPhase,
+  phaseLabel,
+  phasePillVariant,
+  resolveEventPhase,
   setActiveWorkspace,
+  type EventSummary,
 } from "@av/store";
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseCard } from "../../../components/BaseCard";
@@ -27,6 +32,73 @@ import {
   navigateToEventHome,
   navigateToWorkspaceSelector,
 } from "../../navigation/navigateToWorkspaceSelector";
+
+function eventRowSubtitle(ev: EventSummary): string {
+  return [
+    ev.startTime ? new Date(ev.startTime).toLocaleString() : null,
+    `${ev.zones.length} zone${ev.zones.length === 1 ? "" : "s"}`,
+    `${ev.rooms.length} room${ev.rooms.length === 1 ? "" : "s"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function EventBucket({
+  label,
+  hint,
+  empty,
+  events,
+  muted,
+  onOpen,
+}: {
+  label: string;
+  hint: string;
+  empty: string;
+  events: EventSummary[];
+  muted: string;
+  onOpen: (eventId: string) => void;
+}) {
+  return (
+    <VStack space={2} alignItems="stretch">
+      <HStack justifyContent="space-between" alignItems="baseline">
+        <Text fontSize="sm" fontWeight="600">
+          {label}
+          {events.length > 0 ? ` · ${events.length}` : ""}
+        </Text>
+        <Text fontSize="xs" color={muted}>
+          {hint}
+        </Text>
+      </HStack>
+      {events.length === 0 ? (
+        <Text fontSize="sm" color={muted}>
+          {empty}
+        </Text>
+      ) : (
+        events.map((ev) => {
+          const phase = resolveEventPhase(ev);
+          return (
+            <ListRow
+              key={ev.id}
+              title={ev.name}
+              subtitle={eventRowSubtitle(ev)}
+              onPress={() => onOpen(ev.id)}
+              rightElement={
+                <BasePill
+                  label={
+                    ev.status === "CANCELLED"
+                      ? "Cancelled"
+                      : phaseLabel(phase)
+                  }
+                  variant={phasePillVariant(phase)}
+                />
+              }
+            />
+          );
+        })
+      )}
+    </VStack>
+  );
+}
 
 type EventSelectorNav = NativeStackNavigationProp<MainStackParamList, "eventSelector">;
 type EventSelectorRoute = RouteProp<MainStackParamList, "eventSelector">;
@@ -136,6 +208,10 @@ export default function EventSelector() {
     ? canAccessAdminDash(workspace.roleRank)
     : false;
   const showWorkspaceDash = canAccessWorkspaceDash(workspace);
+  const buckets =
+    eventsMatchRoute && events.length > 0
+      ? partitionEventsByPhase(events)
+      : null;
 
   return (
     <>
@@ -171,11 +247,11 @@ export default function EventSelector() {
         {showWorkspaceDash ? (
           <VStack space={2} alignItems="stretch">
             <Text fontSize="sm" color={muted}>
-              Workspace tools
+              Organization tools
             </Text>
             <HStack space={2} flexWrap="wrap">
               <BaseButton
-                title="Staff"
+                title="People"
                 variety="secondary"
                 btnWidth="auto"
                 onPress={() =>
@@ -208,10 +284,10 @@ export default function EventSelector() {
           </VStack>
         ) : null}
 
-        <BaseCard variant="outline">
+        <VStack space={4} alignItems="stretch">
           {canCreateShow && (
             <BaseButton
-              title="Create show"
+              title="Create event"
               onPress={() => setIsCreateEventOpen(true)}
             />
           )}
@@ -223,61 +299,70 @@ export default function EventSelector() {
               eventsFetchStatus === "loading" &&
               events.length > 0
             ) && (
-            <Text fontSize="sm" color={muted} mt={canCreateShow ? 3 : 0}>
-              Loading events…
-            </Text>
-          )}
+              <Text fontSize="sm" color={muted}>
+                Loading events…
+              </Text>
+            )}
 
           {eventsWorkspaceId === workspaceId &&
             eventsFetchStatus === "failed" &&
             eventsFetchError && (
-            <VStack space={2} alignItems="flex-start" mt={3}>
-              <Text fontSize="sm" color={muted}>
-                {eventsFetchError}
-              </Text>
-              <BaseButton
-                title="Retry"
-                variety="tertiary"
-                btnWidth="auto"
-                onPress={() => void dispatch(fetchEventsThunk(workspaceId))}
-              />
-            </VStack>
-          )}
+              <VStack space={2} alignItems="flex-start">
+                <Text fontSize="sm" color={muted}>
+                  {eventsFetchError}
+                </Text>
+                <BaseButton
+                  title="Retry"
+                  variety="tertiary"
+                  btnWidth="auto"
+                  onPress={() => void dispatch(fetchEventsThunk(workspaceId))}
+                />
+              </VStack>
+            )}
 
-          {eventsWorkspaceId === workspaceId &&
-            events.length === 0 &&
-            eventsFetchStatus === "succeeded" && (
-            <Text fontSize="sm" color={muted} mt={canCreateShow ? 3 : 0}>
-              No events yet.
+          {eventsMatchRoute && events.length === 0 && (
+            <Text fontSize="sm" color={muted}>
+              {showWorkspaceDash
+                ? "No events yet. Invite from People, or create an event to get started."
+                : "No events yet. Open an event you’re assigned to."}
             </Text>
           )}
 
-          {eventsWorkspaceId === workspaceId && events.length > 0 && (
-            <VStack space={2} mt={3}>
-              {events.map((ev) => {
-                const subtitle = [
-                  ev.status,
-                  ev.startTime ? new Date(ev.startTime).toLocaleString() : null,
-                  `${ev.zones.length} zone${ev.zones.length === 1 ? "" : "s"}`,
-                  `${ev.rooms.length} room${ev.rooms.length === 1 ? "" : "s"}`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ");
-
-                return (
-                  <ListRow
-                    key={ev.id}
-                    title={ev.name}
-                    subtitle={subtitle}
-                      onPress={() =>
-                        navigateToEventHome(navigation, workspaceId, ev.id)
-                      }
-                  />
-                );
-              })}
-            </VStack>
-          )}
-        </BaseCard>
+          {buckets ? (
+            <>
+              <EventBucket
+                label="Live"
+                hint="Active now"
+                empty="Nothing live right now."
+                events={buckets.live}
+                muted={muted}
+                onOpen={(eventId) =>
+                  navigateToEventHome(navigation, workspaceId, eventId)
+                }
+              />
+              <EventBucket
+                label="Upcoming"
+                hint="In setup"
+                empty="No upcoming events."
+                events={buckets.upcoming}
+                muted={muted}
+                onOpen={(eventId) =>
+                  navigateToEventHome(navigation, workspaceId, eventId)
+                }
+              />
+              <EventBucket
+                label="History"
+                hint="Metrics & post-event"
+                empty="Past events will land here with metrics and wrap-up."
+                events={buckets.history}
+                muted={muted}
+                onOpen={(eventId) =>
+                  navigateToEventHome(navigation, workspaceId, eventId)
+                }
+              />
+            </>
+          ) : null}
+        </VStack>
 
         <BaseButton
           title="Back"

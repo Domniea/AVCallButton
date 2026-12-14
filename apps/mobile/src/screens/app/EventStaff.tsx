@@ -33,7 +33,6 @@ import { useEventScreenData } from "../../event/useEventScreenData";
 import { rankOptionsFromRoles } from "../../lib/workspaceRoleLabels";
 import type { DashStackParamList } from "../../navigation/types";
 import AssignStaffModal from "./AssignStaffModal";
-import BulkAssignStaffModal from "./BulkAssignStaffModal";
 
 type EventStaffRoute = RouteProp<DashStackParamList, "eventStaff">;
 
@@ -43,7 +42,6 @@ export default function EventStaffScreen() {
   const { workspaceId, eventId } = route.params;
   const { muted, text } = useThemeColors();
   const [isAssignStaffOpen, setIsAssignStaffOpen] = useState(false);
-  const [isBulkAssignOpen, setIsBulkAssignOpen] = useState(false);
   const [editing, setEditing] = useState<RosterAssignment | null>(null);
   const [draftRank, setDraftRank] = useState(roleRank.crew);
   const [savingRank, setSavingRank] = useState(false);
@@ -201,16 +199,16 @@ export default function EventStaffScreen() {
     return <LoadingScreen message="Loading event…" />;
   }
 
-  const staffSubtitle = rosterMatchesEvent
+  const rosterCount = rosterMatchesEvent
     ? `${assignments.length} on roster${
         pendingInvites.length > 0 ? ` · ${pendingInvites.length} pending` : ""
       }`
-    : "View and assign event staff";
+    : null;
 
   return (
     <>
       <ScreenLayout
-        title="Staff"
+        title="Event team"
         subtitle={event.name}
         showBack
         showMenu={false}
@@ -218,7 +216,9 @@ export default function EventStaffScreen() {
       >
         <BaseCard variant="outline">
           <Text fontSize="sm" color={muted} mb={3}>
-            {staffSubtitle}
+            People on this event only. For ongoing org access, invite from
+            Organization → People.
+            {rosterCount ? ` · ${rosterCount}` : ""}
           </Text>
 
           {rosterFetchStatus === "loading" && (
@@ -311,17 +311,10 @@ export default function EventStaffScreen() {
               </VStack>
             )}
 
-          <VStack space={2}>
-            <BaseButton
-              title="Assign staff"
-              onPress={() => setIsAssignStaffOpen(true)}
-            />
-            <BaseButton
-              title="Bulk invite"
-              variety="secondary"
-              onPress={() => setIsBulkAssignOpen(true)}
-            />
-          </VStack>
+          <BaseButton
+            title="Add to this event"
+            onPress={() => setIsAssignStaffOpen(true)}
+          />
         </BaseCard>
       </ScreenLayout>
 
@@ -333,16 +326,6 @@ export default function EventStaffScreen() {
         onAssigned={(message) => {
           setPendingActionError(null);
           setAssignNotice(message);
-        }}
-      />
-      <BulkAssignStaffModal
-        isOpen={isBulkAssignOpen}
-        workspaceId={workspaceId}
-        eventId={eventId}
-        onClose={() => setIsBulkAssignOpen(false)}
-        onDone={(summary) => {
-          setPendingActionError(null);
-          setAssignNotice(summary);
         }}
       />
 

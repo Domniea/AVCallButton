@@ -166,7 +166,9 @@ export const ScrollView = forwardRef<
       contentContainerStyle={
         contentContainerStyle as RNScrollViewProps["contentContainerStyle"]
       }
-      keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+      keyboardShouldPersistTaps={
+        keyboardShouldPersistTaps as RNScrollViewProps["keyboardShouldPersistTaps"]
+      }
       {...(native as RNScrollViewProps)}
     >
       {children as React.ReactNode}
@@ -282,14 +284,15 @@ export const Input = forwardRef<RNTextInput, IInputProps>(function Input(
   const [focused, setFocused] = useState(false);
 
   // Visual chrome on the row wrapper (border/bg/radius/height)
+  const restProps = rest as StylePropBag;
   const chromeProps: StylePropBag = {
-    bg: rest.bg,
-    borderColor: rest.borderColor,
-    borderWidth: rest.borderWidth ?? 1,
-    borderRadius: rest.borderRadius,
-    height: rest.height ?? rest.h ?? 50,
-    px: rest.px ?? 4,
-    shadow: focused ? rest.shadow : undefined,
+    bg: restProps.bg,
+    borderColor: restProps.borderColor,
+    borderWidth: (restProps.borderWidth as number | undefined) ?? 1,
+    borderRadius: restProps.borderRadius,
+    height: restProps.height ?? restProps.h ?? 50,
+    px: restProps.px ?? 4,
+    shadow: focused ? restProps.shadow : undefined,
   };
   const chrome = viewStyleFromProps(chromeProps, mode);
   const focusChrome =

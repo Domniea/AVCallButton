@@ -15,7 +15,6 @@ import {
 } from "@av/store";
 
 import AssignStaffModal from "../modals/AssignStaffModal";
-import BulkAssignStaffModal from "../modals/BulkAssignStaffModal";
 import { AdminListRow } from "@/components/reusable/AdminListRow";
 import { BaseButton } from "@/components/reusable/BaseButton";
 import { EventContent } from "@/components/event/EventContent";
@@ -36,7 +35,6 @@ export default function StaffPage() {
   const eventId = params.eventId as string;
   const dispatch = useDispatch<AppDispatch>();
   const [assignOpen, setAssignOpen] = useState(false);
-  const [bulkOpen, setBulkOpen] = useState(false);
   const [pendingActionId, setPendingActionId] = useState<string | null>(null);
   const [pendingActionError, setPendingActionError] = useState<string | null>(
     null,
@@ -139,32 +137,16 @@ export default function StaffPage() {
           setPendingActionNotice(message);
         }}
       />
-      <BulkAssignStaffModal
-        isOpen={bulkOpen}
-        onClose={() => setBulkOpen(false)}
-        onDone={(summary) => {
-          setPendingActionError(null);
-          setPendingActionNotice(summary);
-        }}
-      />
 
       <EventContent
-        title="Staff"
-        subtitle={event?.name}
+        title="Event team"
+        subtitle="People on this event only. For ongoing org access, invite from Organization → People."
         headerRight={
-          <HStack gap={2}>
-            <BaseButton
-              title="Bulk invite"
-              variety="secondary"
-              btnWidth="auto"
-              onClick={() => setBulkOpen(true)}
-            />
-            <BaseButton
-              title="Assign staff"
-              btnWidth="auto"
-              onClick={() => setAssignOpen(true)}
-            />
-          </HStack>
+          <BaseButton
+            title="Add to this event"
+            btnWidth="auto"
+            onClick={() => setAssignOpen(true)}
+          />
         }
       >
         {rosterFetchStatus === "loading" ? (

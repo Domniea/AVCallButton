@@ -74,9 +74,23 @@ export const loginThunk = createAsyncThunk<
         return;
       } catch (retryErr) {
         console.error("loginThunk retry failed", retryErr);
+        const retryMessage =
+          retryErr instanceof Error && retryErr.message
+            ? retryErr.message
+            : "Invalid credentials";
+        return rejectWithValue(retryMessage);
       }
     }
-    return rejectWithValue("Invalid credentials");
+    const message =
+      err instanceof Error && err.message ? err.message : "Invalid credentials";
+    // Keep generic copy for wrong password; surface Cognito challenge hints.
+    if (
+      message === "Incorrect username or password." ||
+      name === "NotAuthorizedException"
+    ) {
+      return rejectWithValue("Invalid credentials");
+    }
+    return rejectWithValue(message);
   }
 });
 

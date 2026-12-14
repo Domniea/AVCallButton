@@ -104,3 +104,37 @@ export async function deleteEvent(
   });
   return res.data;
 }
+
+export async function startEvent(
+  token: string,
+  eventId: string,
+): Promise<{ event: Omit<EventSummary, "zones" | "rooms"> }> {
+  const api = getApiClient();
+  const res = await api.post<{ event: Omit<EventSummary, "zones" | "rooms"> }>(
+    `/events/${eventId}/start`,
+    {},
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+  return res.data;
+}
+
+export async function endEvent(
+  token: string,
+  eventId: string,
+): Promise<{ event: Omit<EventSummary, "zones" | "rooms"> }> {
+  const api = getApiClient();
+  const res = await api.post<{ event: Omit<EventSummary, "zones" | "rooms"> }>(
+    `/events/${eventId}/end`,
+    {},
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+  return res.data;
+}

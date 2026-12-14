@@ -43,7 +43,7 @@ export default function CreateEventModal({
   const onSubmit = async () => {
     const trimmedName = name.trim();
     if (trimmedName.length < 2) {
-      setSubmitError("Show name must be at least 2 characters.");
+      setSubmitError("Event name must be at least 2 characters.");
       return;
     }
 
@@ -68,7 +68,7 @@ export default function CreateEventModal({
       );
     } catch (err) {
       setSubmitError(
-        typeof err === "string" ? err : "Could not create show. Try again.",
+        typeof err === "string" ? err : "Could not create event. Try again.",
       );
     } finally {
       setIsSubmitting(false);
@@ -76,11 +76,11 @@ export default function CreateEventModal({
   };
 
   return (
-    <BaseModal isOpen={isOpen} onClose={onClose} title="Create show">
+    <BaseModal isOpen={isOpen} onClose={onClose} title="Create event">
       <BaseModal.Body>
         <VStack align="stretch" gap={4}>
           <BaseInput
-            label="Show name"
+            label="Event name"
             placeholder="TechCon 2025"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -114,7 +114,7 @@ export default function CreateEventModal({
           onClick={() => void onSubmit()}
           disabled={isSubmitting}
         >
-          {isSubmitting ? "Creating…" : "Create show"}
+          {isSubmitting ? "Creating…" : "Create event"}
         </BaseButton>
       </BaseModal.Footer>
     </BaseModal>

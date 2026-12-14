@@ -48,7 +48,7 @@ function navActive(pathname: string, href: string, exact = false): boolean {
 }
 
 /**
- * Desktop workspace shell — org/personal dash with tools (Staff, Settings, …).
+ * Desktop organization/personal workspace shell.
  * Event routes use EventAppShell instead.
  */
 export function WorkspaceAppShell({
@@ -63,12 +63,9 @@ export function WorkspaceAppShell({
   );
   const workspace = workspaces.find((w) => w.workspaceId === workspaceId);
   const label = workspace ? workspaceDisplayName(workspace) : "Workspace";
-  const kind =
-    workspace?.type === "org"
-      ? "Organization"
-      : workspace?.type === "personal"
-        ? "Personal"
-        : "Workspace";
+  const isOrg = workspace?.type === "org";
+  const kind = isOrg ? "Organization" : workspace?.type === "personal" ? "Personal" : "Workspace";
+  const shellEyebrow = isOrg ? "Organization" : "Personal workspace";
 
   const base = `/workspace/${workspaceId}`;
 
@@ -81,7 +78,7 @@ export function WorkspaceAppShell({
     },
     {
       key: "staff",
-      label: "Staff",
+      label: "People",
       href: `${base}/staff`,
       icon: LuUsers,
     },
@@ -128,7 +125,7 @@ export function WorkspaceAppShell({
             AV Call Button
           </Text>
           <Text fontSize="xs" color={NAVY_MUTED} mt={0.5}>
-            Workspace
+            {shellEyebrow}
           </Text>
         </Box>
 
@@ -230,11 +227,11 @@ export function WorkspaceAppShell({
               flexShrink={0}
             />
             <VStack align="start" gap={0} minW={0}>
+              <Text fontSize="xs" color="gray.500" fontWeight="600">
+                {kind}
+              </Text>
               <Text fontSize="sm" fontWeight="700" color="text" truncate>
                 {label}
-              </Text>
-              <Text fontSize="xs" color="gray.500">
-                {kind}
               </Text>
             </VStack>
           </HStack>

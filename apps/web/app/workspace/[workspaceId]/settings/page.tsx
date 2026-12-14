@@ -93,7 +93,7 @@ export default function WorkspaceSettingsPage() {
           </Text>
           <Text fontSize="sm" color="gray.500">
             {isOrg
-              ? "Organization workspace — shared crew and org tools."
+              ? "Organization workspace — shared team and org tools."
               : "Personal workspace — your shows. Org messaging, files, and invites live on organization workspaces."}
           </Text>
         </VStack>
@@ -103,7 +103,7 @@ export default function WorkspaceSettingsPage() {
         <BaseCard title="Organization admin" titleAlign="start" variant="outline">
           <Text fontSize="sm" color="gray.500">
             Rename, rank display names, logo, and billing will live here.
-            Member invites are under Staff.
+            Internal member invites are under People.
           </Text>
         </BaseCard>
       ) : isOrg ? (

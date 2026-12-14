@@ -67,7 +67,7 @@ export default function CreateEventModal({
   const onSubmit = async () => {
     const trimmedName = name.trim();
     if (trimmedName.length < 2) {
-      setSubmitError("Show name must be at least 2 characters.");
+      setSubmitError("Event name must be at least 2 characters.");
       return;
     }
     if (startTime && endTime && endTime.getTime() < startTime.getTime()) {
@@ -96,7 +96,7 @@ export default function CreateEventModal({
       navigateToEventHome(navigation, workspaceId, result.event.id);
     } catch (err) {
       setSubmitError(
-        typeof err === "string" ? err : "Could not create show. Try again.",
+        typeof err === "string" ? err : "Could not create event. Try again.",
       );
     } finally {
       setIsSubmitting(false);
@@ -119,7 +119,7 @@ export default function CreateEventModal({
         >
           <View style={[styles.card, { backgroundColor: surface }]}>
             <Text fontSize="xl" fontWeight="bold" color={textColor} mb={3}>
-              Create show
+              Create event
             </Text>
             <ScrollView
               keyboardShouldPersistTaps="handled"
@@ -129,7 +129,7 @@ export default function CreateEventModal({
             >
               <VStack space={4}>
                 <BaseInput
-                  label="Show name"
+                  label="Event name"
                   placeholder="TechCon 2025"
                   value={name}
                   onChangeText={setName}
@@ -145,7 +145,7 @@ export default function CreateEventModal({
                   value={endTime}
                   onChange={setEndTime}
                   minimumDate={startTime ?? undefined}
-                  helperText="Optional — show ends after this time"
+                  helperText="Optional — event ends after this time"
                 />
                 <BaseInput
                   label="Location"
@@ -168,7 +168,7 @@ export default function CreateEventModal({
             </ScrollView>
             <VStack space={2} mt={3}>
               <BaseButton
-                title={isSubmitting ? "Creating…" : "Create show"}
+                title={isSubmitting ? "Creating…" : "Create event"}
                 variety="primary"
                 onPress={() => void onSubmit()}
                 isDisabled={isSubmitting}

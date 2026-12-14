@@ -165,7 +165,7 @@ export default function CrewEventDashboard() {
           <BaseCard title="You're on the roster" titleAlign="start" variant="outline">
             <Text fontSize="sm" color={muted} mb={3}>
               This event is still in setup. Review your coverage below — the
-              live board unlocks when the show goes active.
+              live board unlocks when the event goes active.
             </Text>
           </BaseCard>
           <CoverageCard detail={detail} />

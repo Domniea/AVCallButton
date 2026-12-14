@@ -2,19 +2,23 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { Badge, Grid, HStack, Text, VStack } from "@chakra-ui/react";
 import { getIdToken } from "@av/auth-client";
 
-import type { RootState } from "@av/store";
+import type { AppDispatch, RootState } from "@av/store";
 import {
   fetchEventAlertBoard,
+  fetchRosterThunk,
+  phaseLabel,
+  resolveEventPhase,
   type AlertBoardCounts,
 } from "@av/store";
 
 import { BaseButton } from "@/components/reusable/BaseButton";
 import { BaseCard } from "@/components/reusable/BaseCard";
 import { EventContent } from "@/components/event/EventContent";
+import { LeadSetupChecklist } from "@/components/event/LeadSetupChecklist";
 import { downloadEventQrPacketPdf } from "@/lib/printableRoomCallPdf";
 
 function MetricCard({
@@ -70,6 +74,7 @@ function DetailRow({
 export default function EventOverviewPage() {
   const params = useParams();
   const router = useRouter();
+  const dispatch = useDispatch<AppDispatch>();
   const workspaceId = params.workspaceId as string;
   const eventId = params.eventId as string;
 
@@ -85,6 +90,18 @@ export default function EventOverviewPage() {
   const eventsFetchStatus = useSelector(
     (state: RootState) => state.events.fetchStatus,
   );
+  const assignments = useSelector(
+    (state: RootState) => state.roster.assignments,
+  );
+  const pendingInvites = useSelector(
+    (state: RootState) => state.roster.pendingInvites,
+  );
+  const rosterEventId = useSelector((state: RootState) => state.roster.eventId);
+  const rosterFetchStatus = useSelector(
+    (state: RootState) => state.roster.fetchStatus,
+  );
+  const rosterMatchesEvent =
+    rosterEventId === eventId && rosterFetchStatus === "succeeded";
 
   const base = `/workspace/${workspaceId}/event/${eventId}`;
 
@@ -147,6 +164,11 @@ export default function EventOverviewPage() {
     if (authStatus === "authenticated") void loadCounts();
   }, [authStatus, loadCounts]);
 
+  useEffect(() => {
+    if (authStatus !== "authenticated" || !eventId) return;
+    void dispatch(fetchRosterThunk(eventId));
+  }, [authStatus, dispatch, eventId]);
+
   if (!event && eventsFetchStatus === "succeeded") {
     return (
       <EventContent title="Overview">
@@ -169,6 +191,57 @@ export default function EventOverviewPage() {
   const formattedEnd = event.endTime
     ? new Date(event.endTime).toLocaleString()
     : null;
+  const phase = resolveEventPhase(event);
+
+  const roomCount = event.rooms.length;
+  const zoneCount = event.zones.length;
+  const unassignedCount = event.rooms.filter((r) => !r.zoneId).length;
+  const structureHint = [
+    `${zoneCount} zone${zoneCount === 1 ? "" : "s"}`,
+    `${roomCount} room${roomCount === 1 ? "" : "s"}`,
+    unassignedCount > 0 ? `${unassignedCount} not in a zone` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const staffCount = rosterMatchesEvent ? assignments.length : 0;
+  const pendingCount = rosterMatchesEvent ? pendingInvites.length : 0;
+  const staffReady = staffCount > 1 || pendingCount > 0;
+  const coverageAssignments =
+    event.rooms.reduce((n, room) => n + (room.coverageCount ?? 0), 0) +
+    event.zones.reduce((n, zone) => n + (zone.coverageCount ?? 0), 0);
+  const coverageReady = coverageAssignments > 0;
+
+  const setupChecks = [
+    {
+      id: "spaces",
+      title: "Zones & rooms",
+      subtitle:
+        roomCount > 0
+          ? structureHint
+          : "Create the floor plan — add rooms (zones optional)",
+      done: roomCount > 0,
+      onClick: () => router.push(`${base}/zones`),
+    },
+    {
+      id: "staff",
+      title: "Event team on roster",
+      subtitle: staffReady
+        ? `${staffCount} on roster${pendingCount > 0 ? ` · ${pendingCount} pending` : ""}`
+        : "Invite or assign at least one other person",
+      done: staffReady,
+      onClick: () => router.push(`${base}/staff`),
+    },
+    {
+      id: "coverage",
+      title: "Coverage",
+      subtitle: coverageReady
+        ? `${coverageAssignments} assignment${coverageAssignments === 1 ? "" : "s"} on rooms/zones`
+        : "Assign at least one tech to a room or zone",
+      done: coverageReady,
+      onClick: () => router.push(`${base}/zones`),
+    },
+  ];
 
   return (
     <EventContent
@@ -176,7 +249,7 @@ export default function EventOverviewPage() {
       subtitle={
         <HStack gap={2} pt={0.5} flexWrap="wrap">
           <Badge textTransform="capitalize" size="sm">
-            {event.status}
+            {phaseLabel(phase)}
           </Badge>
           <Text fontSize="sm" color="gray.500">
             {event.name}
@@ -192,6 +265,14 @@ export default function EventOverviewPage() {
         />
       }
     >
+      {phase === "pre" ? (
+        <LeadSetupChecklist
+          checks={setupChecks}
+          onManageZones={() => router.push(`${base}/zones`)}
+          onManageStaff={() => router.push(`${base}/staff`)}
+        />
+      ) : null}
+
       <Grid
         templateColumns={{
           base: "repeat(2, minmax(0, 1fr))",
@@ -282,7 +363,7 @@ export default function EventOverviewPage() {
               {event.zones.length} zones · {event.rooms.length} rooms
             </Text>
             <Text fontSize="xs" color="gray.500">
-              Event file uploads (run-of-show, floor plans) will live here next
+              Event file uploads (schedules, floor plans) will live here next
               — separate from room docs and schedule tools.
             </Text>
           </VStack>

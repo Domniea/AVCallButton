@@ -1,7 +1,7 @@
 import type { WorkspaceRoleSummary } from "@av/store";
 import { ASSIGN_WORKSPACE_ROLE_OPTIONS } from "@av/store/src/members/assignStaffRoles";
 
-const DEFAULT_BY_RANK = new Map(
+const DEFAULT_BY_RANK = new Map<number, string>(
   ASSIGN_WORKSPACE_ROLE_OPTIONS.map((o) => [o.rank, o.label]),
 );
 

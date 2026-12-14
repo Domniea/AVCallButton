@@ -11,6 +11,7 @@ import {
   fetchRosterThunk,
   fetchRoomCoverage,
   fetchZoneCoverage,
+  hasPermissionForRank,
   personLabel,
   removeZoneCoverage,
   type RoomCoverage,
@@ -21,6 +22,7 @@ import AssignCoverageModal, {
   type CoverageTarget,
 } from "../../modals/AssignCoverageModal";
 import AddRoomModal from "../../modals/AddRoomModal";
+import AssignRoomsToZoneModal from "../../modals/AssignRoomsToZoneModal";
 import { AdminListRow } from "@/components/reusable/AdminListRow";
 import { BaseButton } from "@/components/reusable/BaseButton";
 import { BaseCard } from "@/components/reusable/BaseCard";
@@ -53,6 +55,7 @@ export default function ZoneDetailPage() {
 
   const [assignOpen, setAssignOpen] = useState(false);
   const [addRoomOpen, setAddRoomOpen] = useState(false);
+  const [assignRoomsOpen, setAssignRoomsOpen] = useState(false);
   const [zoneRows, setZoneRows] = useState<ZoneCoverage[]>([]);
   const [roomCoverage, setRoomCoverage] = useState<
     Record<string, RoomCoverage[]>
@@ -85,11 +88,20 @@ export default function ZoneDetailPage() {
     return map;
   }, [assignments, rosterEventId, eventId]);
 
+  const workspace = useSelector((state: RootState) =>
+    state.workspace.workspaces.find((w) => w.workspaceId === workspaceId),
+  );
+  const canManageRooms = workspace
+    ? hasPermissionForRank(workspace.roleRank, "event:update")
+    : false;
+
   const zone = event?.zones.find((z) => z.id === zoneId);
   const zoneRooms = useMemo(
     () => event?.rooms.filter((room) => room.zoneId === zoneId) ?? [],
     [event, zoneId],
   );
+  const movableRoomCount =
+    event?.rooms.filter((room) => room.zoneId !== zoneId).length ?? 0;
 
   const zoneTarget: CoverageTarget = {
     kind: "zone",
@@ -221,6 +233,12 @@ export default function ZoneDetailPage() {
         isOpen={addRoomOpen}
         onClose={() => setAddRoomOpen(false)}
       />
+      <AssignRoomsToZoneModal
+        isOpen={assignRoomsOpen}
+        zoneId={zone.id}
+        zoneName={zone.name}
+        onClose={() => setAssignRoomsOpen(false)}
+      />
 
       <EventContent
         title={zone.name}
@@ -248,6 +266,15 @@ export default function ZoneDetailPage() {
               btnWidth="auto"
               onClick={() => setAssignOpen(true)}
             />
+            {canManageRooms ? (
+              <BaseButton
+                variety="secondary"
+                title="Add existing rooms"
+                btnWidth="auto"
+                disabled={movableRoomCount === 0}
+                onClick={() => setAssignRoomsOpen(true)}
+              />
+            ) : null}
             <BaseButton
               title="+ Add room"
               btnWidth="auto"
@@ -304,7 +331,8 @@ export default function ZoneDetailPage() {
           {zoneRooms.length === 0 ? (
             <BaseCard variant="outline">
               <Text fontSize="sm" color="gray.500">
-                No rooms in this zone yet. Add a room to get started.
+                No rooms in this zone yet. Add a new room, or move existing
+                rooms in with “Add existing rooms”.
               </Text>
             </BaseCard>
           ) : (

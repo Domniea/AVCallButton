@@ -35,13 +35,13 @@ export default function SettingsWorkspace() {
           workspaces.find((w) => canAccessWorkspaceDash(w))?.workspaceId;
         if (!active) return;
         if (!workspaceId) {
-          setMessage("Open a workspace first to use workspace tools.");
+          setMessage("Open an organization first to use organization tools.");
           return;
         }
         const ws = workspaces.find((w) => w.workspaceId === workspaceId);
         if (ws && !canAccessWorkspaceDash(ws)) {
           setMessage(
-            "Workspace tools are for internal members. Open an event you’re assigned to instead.",
+            "Organization tools are for internal members. Open an event you’re assigned to instead.",
           );
           return;
         }
@@ -54,7 +54,7 @@ export default function SettingsWorkspace() {
   );
 
   return (
-    <ScreenLayout title="Workspace" showBack showMenu={false} maxW="640">
+    <ScreenLayout title="Organization" showBack showMenu={false} maxW="640">
       <Text fontSize="sm" color={muted}>
         {message}
       </Text>

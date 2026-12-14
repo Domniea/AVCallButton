@@ -1,14 +1,15 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Modal as RNModal,
-  Pressable,
+  Pressable as RNPressable,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
   View,
   ScrollView,
+  TouchableOpacity,
 } from "react-native";
-import { Box, VStack, Text, HStack, useColorModeValue } from "../../../components/ui/layout";
+import { Text, VStack, useColorModeValue } from "../../../components/ui/layout";
 import { useSelector } from "react-redux";
 import { fetchAuthSession } from "aws-amplify/auth";
 
@@ -25,6 +26,7 @@ import {
 } from "@av/store";
 
 import { BaseButton } from "../../../components/BaseButton";
+import { BaseInput } from "../../../components/BaseInput";
 
 export type CoverageTarget = {
   kind: "room" | "zone";
@@ -43,64 +45,18 @@ type AssignCoverageModalProps = {
   ) => void;
 };
 
-function RosterOption({
-  assignment,
-  selected,
-  onSelect,
-}: {
-  assignment: RosterAssignment;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  const textColor = useColorModeValue("text", "textDark");
-  const muted = useColorModeValue("muted", "mutedDark");
-  const surface = useColorModeValue("surface", "surfaceDark");
-  const border = useColorModeValue(
-    selected ? "blue.400" : "cardBorder",
-    selected ? "blue.400" : "cardBorderDark",
-  );
-  const selectedBg = useColorModeValue("blue.50", "whiteAlpha.100");
+const SEARCH_THRESHOLD = 8;
 
-  const subtitle = [assignment.roleName, `Rank ${assignment.eventRank}`]
+function rosterSearchBlob(assignment: RosterAssignment): string {
+  return [
+    assignment.displayName,
+    assignment.email,
+    assignment.roleName,
+    String(assignment.eventRank),
+  ]
     .filter(Boolean)
-    .join(" · ");
-
-  return (
-    <Pressable onPress={onSelect}>
-      <HStack
-        justifyContent="space-between"
-        alignItems="center"
-        space={3}
-        py={2}
-        px={3}
-        borderWidth={1}
-        borderColor={border}
-        borderRadius="md"
-        bg={selected ? selectedBg : surface}
-      >
-        <Box flex={1}>
-          <Text fontSize="sm" color={textColor} numberOfLines={1}>
-            {personLabel({
-              displayName: assignment.displayName,
-              email: assignment.email,
-              fallback: "No email",
-            })}
-          </Text>
-          <Text fontSize="xs" color={muted}>
-            {subtitle}
-          </Text>
-        </Box>
-        <Box
-          w={4}
-          h={4}
-          borderRadius="full"
-          borderWidth={2}
-          borderColor={selected ? "blue.500" : "gray.400"}
-          bg={selected ? "blue.500" : "transparent"}
-        />
-      </HStack>
-    </Pressable>
-  );
+    .join(" ")
+    .toLowerCase();
 }
 
 function apiErrorMessage(err: unknown): string {
@@ -137,16 +93,29 @@ export default function AssignCoverageModal({
       state.roster.fetchStatus === "succeeded",
   );
 
-  const textColor = useColorModeValue("text", "textDark");
-  const surface = useColorModeValue("surface", "surfaceDark");
-  const muted = useColorModeValue("muted", "mutedDark");
+  const textColor = useColorModeValue("#101828", "#F8F9FB");
+  const muted = useColorModeValue("#667085", "#98A2B3");
+  const surface = useColorModeValue("#FFFFFF", "#1D2939");
+  const listBorder = useColorModeValue("#E4E7EC", "#344054");
+  const selectedBg = useColorModeValue("#EFF6FF", "rgba(255,255,255,0.08)");
+  const errorColor = "#F04438";
 
   const [membershipId, setMembershipId] = useState("");
+  const [query, setQuery] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const showSearch = assignments.length >= SEARCH_THRESHOLD;
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return assignments;
+    return assignments.filter((a) => rosterSearchBlob(a).includes(q));
+  }, [assignments, query]);
+
   const resetForm = () => {
     setMembershipId("");
+    setQuery("");
     setSubmitError(null);
   };
 
@@ -218,78 +187,162 @@ export default function AssignCoverageModal({
       animationType="fade"
       onRequestClose={handleClose}
     >
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <View style={styles.overlay}>
-          <Pressable style={styles.backdrop} onPress={handleClose} />
-          <Box
-            bg={surface}
-            borderRadius="xl"
-            mx={4}
-            p={5}
-            maxW="400"
-            w="100%"
-            alignSelf="center"
-            shadow="card"
-            maxH="85%"
-          >
-            <HStack justifyContent="space-between" alignItems="center" mb={4}>
-              <Text fontSize="lg" fontWeight="semibold" color={textColor}>
+      {/* Match CreateEventModal: backdrop sibling + KAV box-none + plain View card */}
+      <View style={styles.overlay}>
+        <RNPressable style={StyleSheet.absoluteFill} onPress={handleClose} />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={styles.centered}
+          pointerEvents="box-none"
+        >
+          <View style={[styles.card, { backgroundColor: surface }]}>
+            <View style={styles.header}>
+              <Text style={[styles.title, { color: textColor }]}>
                 Assign to coverage
               </Text>
-              <Pressable onPress={handleClose} hitSlop={12}>
-                <Text fontSize="xl" color={muted}>
-                  ×
-                </Text>
-              </Pressable>
-            </HStack>
+              <TouchableOpacity
+                onPress={handleClose}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              >
+                <Text style={[styles.close, { color: muted }]}>×</Text>
+              </TouchableOpacity>
+            </View>
 
             <ScrollView
               keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
+              style={styles.scroll}
+              contentContainerStyle={styles.scrollContent}
+              nestedScrollEnabled
             >
-              <VStack space={4}>
-                <Text fontSize="sm" color={muted}>
+              <VStack space={3}>
+                <Text style={[styles.hint, { color: muted }]}>
                   {target
                     ? `Add rostered staff to ${targetLabel}.`
                     : "Select a room or zone first."}
                 </Text>
 
                 {!rosterReady ? (
-                  <Text fontSize="sm" color={muted}>
+                  <Text style={[styles.hint, { color: muted }]}>
                     Loading event roster…
                   </Text>
                 ) : assignments.length === 0 ? (
-                  <Text fontSize="sm" color={muted}>
+                  <Text style={[styles.hint, { color: muted }]}>
                     No one on the event roster yet. Assign staff to the event
                     first.
                   </Text>
                 ) : (
                   <VStack space={2}>
-                    {assignments.map((assignment) => (
-                      <RosterOption
-                        key={assignment.membershipId}
-                        assignment={assignment}
-                        selected={membershipId === assignment.membershipId}
-                        onSelect={() =>
-                          setMembershipId(assignment.membershipId)
-                        }
+                    {showSearch ? (
+                      <BaseInput
+                        label="Search"
+                        value={query}
+                        onChangeText={setQuery}
+                        placeholder="Name or email"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        clearButtonMode="while-editing"
                       />
-                    ))}
+                    ) : null}
+
+                    <View
+                      style={[styles.list, { borderColor: listBorder }]}
+                    >
+                      {filtered.length === 0 ? (
+                        <Text
+                          style={[
+                            styles.hint,
+                            { color: muted, padding: 12 },
+                          ]}
+                        >
+                          No matches.
+                        </Text>
+                      ) : (
+                        filtered.map((assignment, index) => {
+                          const selected =
+                            membershipId === assignment.membershipId;
+                          const subtitle = [
+                            assignment.roleName,
+                            `Rank ${assignment.eventRank}`,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ");
+                          return (
+                            <TouchableOpacity
+                              key={assignment.membershipId || assignment.id}
+                              activeOpacity={0.7}
+                              onPress={() => {
+                                if (!assignment.membershipId) {
+                                  setSubmitError(
+                                    "This roster row is missing a membership id.",
+                                  );
+                                  return;
+                                }
+                                setSubmitError(null);
+                                setMembershipId(assignment.membershipId);
+                              }}
+                              style={[
+                                styles.row,
+                                selected && { backgroundColor: selectedBg },
+                                index < filtered.length - 1 && {
+                                  borderBottomWidth: StyleSheet.hairlineWidth,
+                                  borderBottomColor: listBorder,
+                                },
+                              ]}
+                            >
+                              <View style={styles.rowText}>
+                                <Text
+                                  style={[styles.name, { color: textColor }]}
+                                  numberOfLines={1}
+                                >
+                                  {personLabel({
+                                    displayName: assignment.displayName,
+                                    email: assignment.email,
+                                    fallback: "No email",
+                                  })}
+                                </Text>
+                                <Text
+                                  style={[styles.meta, { color: muted }]}
+                                  numberOfLines={1}
+                                >
+                                  {subtitle}
+                                </Text>
+                              </View>
+                              <View
+                                style={[
+                                  styles.radio,
+                                  {
+                                    borderColor: selected
+                                      ? "#3B82F6"
+                                      : "#98A2B3",
+                                    backgroundColor: selected
+                                      ? "#3B82F6"
+                                      : "transparent",
+                                  },
+                                ]}
+                              />
+                            </TouchableOpacity>
+                          );
+                        })
+                      )}
+                    </View>
+
+                    {showSearch ? (
+                      <Text style={[styles.meta, { color: muted }]}>
+                        Showing {filtered.length} of {assignments.length}
+                      </Text>
+                    ) : null}
                   </VStack>
                 )}
 
                 {submitError ? (
-                  <Text fontSize="sm" color="red.500">
+                  <Text style={[styles.hint, { color: errorColor }]}>
                     {submitError}
                   </Text>
                 ) : null}
               </VStack>
             </ScrollView>
 
-            <HStack space={3} mt={6} justifyContent="flex-end">
+            <View style={styles.footer}>
               <BaseButton
                 title="Cancel"
                 variety="tertiary"
@@ -300,12 +353,13 @@ export default function AssignCoverageModal({
                 title={isSubmitting ? "Assigning…" : "Assign"}
                 variety="primary"
                 btnWidth="auto"
+                isDisabled={isSubmitting}
                 onPress={() => void handleSubmit()}
               />
-            </HStack>
-          </Box>
-        </View>
-      </KeyboardAvoidingView>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </View>
     </RNModal>
   );
 }
@@ -313,10 +367,81 @@ export default function AssignCoverageModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    justifyContent: "center",
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(0,0,0,0.45)",
+    justifyContent: "center",
+    padding: 24,
+  },
+  centered: {
+    width: "100%",
+    maxHeight: "88%",
+  },
+  card: {
+    borderRadius: 16,
+    padding: 20,
+    width: "100%",
+    maxWidth: 400,
+    alignSelf: "center",
+    maxHeight: "100%",
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: "600",
+  },
+  close: {
+    fontSize: 22,
+    lineHeight: 24,
+  },
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  scrollContent: {
+    paddingBottom: 8,
+  },
+  hint: {
+    fontSize: 14,
+  },
+  list: {
+    borderWidth: 1,
+    borderRadius: 10,
+    overflow: "hidden",
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  rowText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  name: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  meta: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  radio: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+  },
+  footer: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 12,
+    marginTop: 16,
   },
 });

@@ -1,12 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useSelector } from "react-redux";
 import { Box, Text, VStack } from "@chakra-ui/react";
 import { fetchAuthSession } from "aws-amplify/auth";
 
-import type { RootState, RosterAssignment, RoomCoverage, ZoneCoverage } from "@av/store";
+import type {
+  RootState,
+  RosterAssignment,
+  RoomCoverage,
+  ZoneCoverage,
+} from "@av/store";
 import {
   assignRoomCoverage,
   assignZoneCoverage,
@@ -14,6 +19,7 @@ import {
 } from "@av/store";
 
 import { BaseButton } from "@/components/reusable/BaseButton";
+import { BaseInput } from "@/components/reusable/BaseInput";
 import { BaseModal } from "@/components/reusable/BaseModal";
 
 export type CoverageTarget = {
@@ -32,14 +38,30 @@ type AssignCoverageModalProps = {
   ) => void;
 };
 
+const SEARCH_THRESHOLD = 8;
+
+function rosterSearchBlob(assignment: RosterAssignment): string {
+  return [
+    assignment.displayName,
+    assignment.email,
+    assignment.roleName,
+    String(assignment.eventRank),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+}
+
 function RosterOption({
   assignment,
   selected,
   onSelect,
+  showDivider,
 }: {
   assignment: RosterAssignment;
   selected: boolean;
   onSelect: () => void;
+  showDivider: boolean;
 }) {
   const subtitle = [assignment.roleName, `Rank ${assignment.eventRank}`]
     .filter(Boolean)
@@ -55,24 +77,23 @@ function RosterOption({
       gap={3}
       py={2}
       px={3}
-      borderWidth={1}
-      borderColor={selected ? "blue.400" : "cardBorder"}
-      borderRadius="md"
-      bg={selected ? "blue.50" : "surface"}
+      borderBottomWidth={showDivider ? "1px" : 0}
+      borderColor="cardBorder"
+      bg={selected ? "blue.50" : "transparent"}
       _dark={{ bg: selected ? "whiteAlpha.100" : undefined }}
       onClick={onSelect}
       cursor="pointer"
       textAlign="left"
     >
       <Box minW={0}>
-        <Text fontSize="sm" color="text" truncate>
+        <Text fontSize="sm" fontWeight="600" color="text" truncate>
           {personLabel({
             displayName: assignment.displayName,
             email: assignment.email,
             fallback: "No email",
           })}
         </Text>
-        <Text fontSize="xs" color="gray.500">
+        <Text fontSize="xs" color="gray.500" truncate>
           {subtitle}
         </Text>
       </Box>
@@ -124,11 +145,21 @@ export default function AssignCoverageModal({
   );
 
   const [membershipId, setMembershipId] = useState("");
+  const [query, setQuery] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const showSearch = assignments.length >= SEARCH_THRESHOLD;
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return assignments;
+    return assignments.filter((a) => rosterSearchBlob(a).includes(q));
+  }, [assignments, query]);
+
   const resetForm = () => {
     setMembershipId("");
+    setQuery("");
     setSubmitError(null);
   };
 
@@ -202,7 +233,7 @@ export default function AssignCoverageModal({
       scrollBehavior="inside"
     >
       <BaseModal.Body>
-        <VStack align="stretch" gap={4}>
+        <VStack align="stretch" gap={3}>
           <Text fontSize="sm" color="gray.500">
             {target
               ? `Add rostered staff to ${targetLabel}.`
@@ -219,14 +250,44 @@ export default function AssignCoverageModal({
             </Text>
           ) : (
             <VStack align="stretch" gap={2}>
-              {assignments.map((assignment) => (
-                <RosterOption
-                  key={assignment.membershipId}
-                  assignment={assignment}
-                  selected={membershipId === assignment.membershipId}
-                  onSelect={() => setMembershipId(assignment.membershipId)}
+              {showSearch ? (
+                <BaseInput
+                  label="Search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Name or email"
+                  autoComplete="off"
                 />
-              ))}
+              ) : null}
+              <Box
+                borderWidth="1px"
+                borderColor="cardBorder"
+                borderRadius="md"
+                overflow="hidden"
+              >
+                {filtered.length === 0 ? (
+                  <Text fontSize="sm" color="gray.500" px={3} py={3}>
+                    No matches.
+                  </Text>
+                ) : (
+                  filtered.map((assignment, index) => (
+                    <RosterOption
+                      key={assignment.membershipId}
+                      assignment={assignment}
+                      selected={membershipId === assignment.membershipId}
+                      showDivider={index < filtered.length - 1}
+                      onSelect={() =>
+                        setMembershipId(assignment.membershipId)
+                      }
+                    />
+                  ))
+                )}
+              </Box>
+              {showSearch ? (
+                <Text fontSize="xs" color="gray.500">
+                  Showing {filtered.length} of {assignments.length}
+                </Text>
+              ) : null}
             </VStack>
           )}
 

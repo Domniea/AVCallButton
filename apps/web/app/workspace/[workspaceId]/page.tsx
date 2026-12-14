@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Badge, HStack, Text, VStack } from "@chakra-ui/react";
+import { Badge, Box, HStack, Text, VStack } from "@chakra-ui/react";
 import { useParams, useRouter } from "next/navigation";
 import { useSelector, useDispatch } from "react-redux";
 
@@ -11,15 +11,12 @@ import {
   fetchWorkspacesThunk,
   fetchEventsThunk,
   partitionEventsByPhase,
-  phaseLabel,
-  resolveEventPhase,
   setActiveWorkspace,
-  type EventSummary,
 } from "@av/store";
-import { AdminListRow } from "@/components/reusable/AdminListRow";
 import { BaseButton } from "@/components/reusable/BaseButton";
 import { BaseCard } from "@/components/reusable/BaseCard";
-import { PageShell, SectionLabel } from "@/components/reusable/PageShell";
+import { PageShell } from "@/components/reusable/PageShell";
+import { EventPhaseTabs } from "@/components/workspace/EventRail";
 import { WorkspaceContent } from "@/components/workspace/WorkspaceContent";
 import { ViewModeToggle } from "@/components/ViewModeToggle";
 import { useViewMode } from "@/hooks/useViewMode";
@@ -30,77 +27,7 @@ import {
 import { workspaceDisplayName } from "@/lib/workspaceDisplayName";
 import CreateEventModal from "./modals/CreateEventModal";
 
-function eventRowMeta(ev: EventSummary): string {
-  return [
-    ev.startTime ? new Date(ev.startTime).toLocaleString() : null,
-    `${ev.zones.length} zone${ev.zones.length === 1 ? "" : "s"}`,
-    `${ev.rooms.length} room${ev.rooms.length === 1 ? "" : "s"}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-function phaseBadgePalette(
-  phase: ReturnType<typeof resolveEventPhase>,
-): "green" | "orange" | "gray" {
-  if (phase === "live") return "green";
-  if (phase === "pre") return "orange";
-  return "gray";
-}
-
-function EventSection({
-  label,
-  hint,
-  empty,
-  events,
-  workspaceId,
-}: {
-  label: string;
-  hint?: string;
-  empty: string;
-  events: EventSummary[];
-  workspaceId: string;
-}) {
-  return (
-    <VStack align="stretch" gap={2}>
-      <HStack justify="space-between" align="baseline" gap={2}>
-        <SectionLabel>
-          {label}
-          {events.length > 0 ? ` · ${events.length}` : ""}
-        </SectionLabel>
-        {hint ? (
-          <Text fontSize="xs" color="gray.500">
-            {hint}
-          </Text>
-        ) : null}
-      </HStack>
-      {events.length === 0 ? (
-        <Text fontSize="sm" color="gray.500">
-          {empty}
-        </Text>
-      ) : (
-        events.map((ev) => {
-          const phase = resolveEventPhase(ev);
-          return (
-            <AdminListRow
-              key={ev.id}
-              title={ev.name}
-              subtitle={eventRowMeta(ev)}
-              href={`/workspace/${workspaceId}/event/${ev.id}`}
-              rightElement={
-                <Badge size="sm" colorPalette={phaseBadgePalette(phase)}>
-                  {ev.status === "CANCELLED"
-                    ? "Cancelled"
-                    : phaseLabel(phase)}
-                </Badge>
-              }
-            />
-          );
-        })
-      )}
-    </VStack>
-  );
-}
+const CONTENT_MAX_W = "1120px";
 
 export default function WorkspacePage() {
   const params = useParams();
@@ -163,7 +90,7 @@ export default function WorkspacePage() {
 
   if (authStatus === "idle" || authStatus === "loading") {
     return (
-      <WorkspaceContent title="Overview">
+      <WorkspaceContent title="Overview" maxW={CONTENT_MAX_W}>
         <Text color="gray.500">Checking session…</Text>
       </WorkspaceContent>
     );
@@ -188,7 +115,7 @@ export default function WorkspacePage() {
 
   if (workspaceFetchStatus === "loading" && workspaces.length === 0) {
     return (
-      <WorkspaceContent title="Overview">
+      <WorkspaceContent title="Overview" maxW={CONTENT_MAX_W}>
         <Text color="gray.500">Loading workspace…</Text>
       </WorkspaceContent>
     );
@@ -196,7 +123,7 @@ export default function WorkspacePage() {
 
   if (workspaceFetchStatus === "succeeded" && !workspace) {
     return (
-      <WorkspaceContent title="Overview">
+      <WorkspaceContent title="Overview" maxW={CONTENT_MAX_W}>
         <BaseCard title="Workspace not found" variant="outline" titleAlign="start">
           <Text color="gray.500" mb={3} fontSize="sm">
             You do not have access to this workspace, or the link is invalid.
@@ -250,6 +177,9 @@ export default function WorkspacePage() {
       ? partitionEventsByPhase(events)
       : null;
 
+  const eventHref = (eventId: string) =>
+    `/workspace/${workspaceId}/event/${eventId}`;
+
   const body = (
     <>
       {canToggleAdmin ? (
@@ -259,7 +189,7 @@ export default function WorkspacePage() {
         />
       ) : null}
 
-      <VStack align="stretch" gap={5}>
+      <VStack align="stretch" gap={8}>
         {eventsFetchStatus === "loading" && (
           <Text fontSize="sm" color="gray.500">
             Loading events…
@@ -281,37 +211,22 @@ export default function WorkspacePage() {
         )}
 
         {eventsMatchRoute && events.length === 0 && (
-          <Text fontSize="sm" color="gray.500">
-            {showWorkspaceDash
-              ? "No events yet. Invite from People, or create an event to get started."
-              : "No events yet. Open an event you’re assigned to."}
-          </Text>
+          <BoxEmpty
+            message={
+              showWorkspaceDash
+                ? "No events yet. Invite from People, or create an event to get started."
+                : "No events yet. Open an event you’re assigned to."
+            }
+          />
         )}
 
         {buckets ? (
-          <>
-            <EventSection
-              label="Live"
-              hint="Active now"
-              empty="Nothing live right now."
-              events={buckets.live}
-              workspaceId={workspaceId}
-            />
-            <EventSection
-              label="Upcoming"
-              hint="In setup"
-              empty="No upcoming events."
-              events={buckets.upcoming}
-              workspaceId={workspaceId}
-            />
-            <EventSection
-              label="History"
-              hint="Metrics & post-event"
-              empty="Past events will land here with metrics and wrap-up."
-              events={buckets.history}
-              workspaceId={workspaceId}
-            />
-          </>
+          <EventPhaseTabs
+            live={buckets.live}
+            setup={buckets.upcoming}
+            history={buckets.history}
+            hrefForEvent={eventHref}
+          />
         ) : null}
       </VStack>
     </>
@@ -328,6 +243,7 @@ export default function WorkspacePage() {
           title="Overview"
           subtitle={subtitle}
           headerRight={headerRight}
+          maxW={CONTENT_MAX_W}
         >
           {body}
         </WorkspaceContent>
@@ -335,7 +251,7 @@ export default function WorkspacePage() {
         <PageShell
           title={workspace ? workspaceDisplayName(workspace) : "Events"}
           subtitle={subtitle}
-          maxW="720px"
+          maxW={CONTENT_MAX_W}
           backHref="/dashboard"
           backLabel="Dashboard"
           headerRight={headerRight}
@@ -344,5 +260,22 @@ export default function WorkspacePage() {
         </PageShell>
       )}
     </>
+  );
+}
+
+function BoxEmpty({ message }: { message: string }) {
+  return (
+    <Box
+      borderWidth="1px"
+      borderStyle="dashed"
+      borderColor="cardBorder"
+      borderRadius="xl"
+      px={5}
+      py={8}
+    >
+      <Text fontSize="sm" color="gray.500">
+        {message}
+      </Text>
+    </Box>
   );
 }

@@ -17,7 +17,6 @@ import {
   fetchWorkspacesThunk,
   hasPermissionForRank,
   parseBulkStaffEmails,
-  personLabel,
   resendWorkspaceInviteThunk,
   revokeWorkspaceInviteThunk,
   roleRank,
@@ -29,6 +28,7 @@ import { BaseButton } from "@/components/reusable/BaseButton";
 import { BaseCard } from "@/components/reusable/BaseCard";
 import { BaseModal } from "@/components/reusable/BaseModal";
 import { SectionLabel } from "@/components/reusable/PageShell";
+import { MemberCardGrid } from "@/components/workspace/MemberCardGrid";
 import { WorkspaceContent } from "@/components/workspace/WorkspaceContent";
 
 function roleFromRank(rank: number): Role | null {
@@ -364,6 +364,7 @@ export default function WorkspaceStaffPage() {
 
       <WorkspaceContent
         title="People"
+        maxW="1120px"
         subtitle={
           isOrg
             ? "Internal members of this organization. Externals are added per event."
@@ -372,7 +373,7 @@ export default function WorkspaceStaffPage() {
         headerRight={
           canInvite ? (
             <BaseButton
-              title="Invite to organization"
+              title="Invite"
               btnWidth="auto"
               onClick={() => {
                 setError(null);
@@ -403,12 +404,22 @@ export default function WorkspaceStaffPage() {
         ) : null}
 
         {isOrg ? (
-          <VStack align="stretch" gap={2}>
-            <SectionLabel>Members</SectionLabel>
+          <VStack align="stretch" gap={4}>
+            <Text
+              fontSize="sm"
+              fontWeight="700"
+              letterSpacing="0.04em"
+              textTransform="uppercase"
+              color="text"
+            >
+              Members
+              {canViewMembers && members.length > 0
+                ? ` · ${members.length}`
+                : ""}
+            </Text>
             {!canViewMembers ? (
               <Text fontSize="sm" color="gray.500">
-                Managers and owners can view the full member list. You still
-                have access to People and other organization tools as they ship.
+                Managers and owners can view the full member list.
               </Text>
             ) : null}
             {canViewMembers && membersLoading ? (
@@ -437,17 +448,14 @@ export default function WorkspaceStaffPage() {
                 No active members yet.
               </Text>
             ) : null}
-            {members.map((m) => (
-              <AdminListRow
-                key={m.id}
-                title={personLabel({
-                  email: m.email,
-                  fallback: m.userId,
-                })}
-                subtitle={m.roleName || m.role || `Rank ${m.roleRank}`}
-                compact
+            {canViewMembers && members.length > 0 ? (
+              <MemberCardGrid
+                members={members}
+                hrefForMember={(m) =>
+                  `/workspace/${workspaceId}/staff/${encodeURIComponent(m.userId)}`
+                }
               />
-            ))}
+            ) : null}
           </VStack>
         ) : null}
 

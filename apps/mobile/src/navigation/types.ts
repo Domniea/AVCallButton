@@ -49,6 +49,15 @@ export type MainStackParamList = {
   eventSelector: { workspaceId: string };
   crewEventSelector: { workspaceId: string };
   workspaceStaff: { workspaceId: string };
+  workspaceMemberDetail: {
+    workspaceId: string;
+    userId: string;
+    email: string | null;
+    displayName: string | null;
+    roleName: string;
+    roleRank: number;
+    joinedAt: string;
+  };
   workspaceSettings: { workspaceId: string };
   /** Account settings hub (pre-event + via event drawer). */
   settings: undefined;

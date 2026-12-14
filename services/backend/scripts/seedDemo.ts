@@ -5,7 +5,7 @@
  *   - Upcoming / Live / History events (named venues, not "Demo · …")
  *   - Owner membership + roster on every demo event
  *   - Fake staff profiles (display-only; they cannot log in)
- *   - Zones / rooms / light coverage on Live
+ *   - Zones / rooms / coverage on Live
  *
  * Does NOT touch personal workspaces or other orgs.
  *
@@ -45,18 +45,21 @@ const DEMO_EVENTS = [
     status: EventStatus.DRAFT,
     location: "Salt Palace Convention Center",
     venue: "Exhibit Hall A",
-    zones: {
-      primary: "Exhibit Floor",
-      secondary: "Breakout Wing",
-      rooms: [
-        "Hall A-1",
-        "Hall A-2",
-        "Hall A-3",
-        "Breakout 1",
-        "Breakout 2",
-        "Breakout 3",
-      ],
-    },
+    zones: [
+      { name: "Exhibit Floor", rooms: ["Hall A-1", "Hall A-2", "Hall A-3"] },
+      {
+        name: "Breakout Wing",
+        rooms: ["Breakout 1", "Breakout 2", "Breakout 3"],
+      },
+      {
+        name: "Registration",
+        rooms: ["Reg Desk", "Badge Pickup", "Green Room"],
+      },
+      {
+        name: "Outdoor Plaza",
+        rooms: ["Plaza Stage", "Sponsor Tent", "Food Court"],
+      },
+    ],
   },
   {
     key: "live",
@@ -64,18 +67,22 @@ const DEMO_EVENTS = [
     status: EventStatus.ACTIVE,
     location: "Marriott Downtown Salt Lake City",
     venue: "Grand Ballroom",
-    zones: {
-      primary: "Ballroom",
-      secondary: "Salon Wing",
-      rooms: [
-        "Grand Ballroom North",
-        "Grand Ballroom South",
-        "Grand Ballroom East",
-        "Salon 1",
-        "Salon 2",
-        "Salon 3",
-      ],
-    },
+    zones: [
+      {
+        name: "Ballroom",
+        rooms: [
+          "Grand Ballroom North",
+          "Grand Ballroom South",
+          "Grand Ballroom East",
+        ],
+      },
+      { name: "Salon Wing", rooms: ["Salon 1", "Salon 2", "Salon 3"] },
+      {
+        name: "Lobby Level",
+        rooms: ["Pre-function", "Coat Check", "AV Control"],
+      },
+      { name: "Mezzanine", rooms: ["Mezz A", "Mezz B", "Press Room"] },
+    ],
   },
   {
     key: "history",
@@ -83,57 +90,103 @@ const DEMO_EVENTS = [
     status: EventStatus.ENDED,
     location: "Utah Valley Convention Center",
     venue: "Hall C",
-    zones: {
-      primary: "Main Hall",
-      secondary: "Meeting Rooms",
-      rooms: [
-        "Hall C-East",
-        "Hall C-West",
-        "Hall C-Center",
-        "Meeting Room 1",
-        "Meeting Room 2",
-        "Meeting Room 3",
-      ],
-    },
+    zones: [
+      {
+        name: "Main Hall",
+        rooms: ["Hall C-East", "Hall C-West", "Hall C-Center"],
+      },
+      {
+        name: "Meeting Rooms",
+        rooms: ["Meeting Room 1", "Meeting Room 2", "Meeting Room 3"],
+      },
+      { name: "Gallery", rooms: ["Gallery North", "Gallery South", "Atrium"] },
+      {
+        name: "Back of House",
+        rooms: ["Loading Dock", "Green Room", "Tech Closet"],
+      },
+    ],
   },
 ] as const;
 
+/** Display-only seed profiles (Dungeon Crawler Carl + Red Rising). */
 const FAKE_STAFF = [
   {
-    userId: "seed-user-alex",
-    displayName: "Alex Rivera",
-    email: "alex.seed@example.com",
-    rank: roleRank.crew,
-  },
-  {
-    userId: "seed-user-blake",
-    displayName: "Blake Chen",
-    email: "blake.seed@example.com",
+    userId: "seed-user-carl",
+    displayName: "Carl",
+    email: "carl.seed@example.com",
     rank: roleRank.lead,
   },
   {
-    userId: "seed-user-casey",
-    displayName: "Casey Nguyen",
-    email: "casey.seed@example.com",
-    rank: roleRank.crew,
-  },
-  {
-    userId: "seed-user-dana",
-    displayName: "Dana Ortiz",
-    email: "dana.seed@example.com",
-    rank: roleRank.crew,
-  },
-  {
-    userId: "seed-user-ellis",
-    displayName: "Ellis Park",
-    email: "ellis.seed@example.com",
+    userId: "seed-user-darrow",
+    displayName: "Darrow",
+    email: "darrow.seed@example.com",
     rank: roleRank.lead,
   },
   {
-    userId: "seed-user-frankie",
-    displayName: "Frankie Brooks",
-    email: "frankie.seed@example.com",
+    userId: "seed-user-donut",
+    displayName: "Donut",
+    email: "donut.seed@example.com",
     rank: roleRank.crew,
+  },
+  {
+    userId: "seed-user-katia",
+    displayName: "Katia",
+    email: "katia.seed@example.com",
+    rank: roleRank.crew,
+  },
+  {
+    userId: "seed-user-mustang",
+    displayName: "Mustang",
+    email: "mustang.seed@example.com",
+    rank: roleRank.crew,
+  },
+  {
+    userId: "seed-user-sevro",
+    displayName: "Sevro",
+    email: "sevro.seed@example.com",
+    rank: roleRank.crew,
+  },
+  {
+    userId: "seed-user-mordecai",
+    displayName: "Mordecai",
+    email: "mordecai.seed@example.com",
+    rank: roleRank.lead,
+  },
+  {
+    userId: "seed-user-mongo",
+    displayName: "Mongo",
+    email: "mongo.seed@example.com",
+    rank: roleRank.crew,
+  },
+  {
+    userId: "seed-user-cassius",
+    displayName: "Cassius",
+    email: "cassius.seed@example.com",
+    rank: roleRank.crew,
+  },
+  {
+    userId: "seed-user-victra",
+    displayName: "Victra",
+    email: "victra.seed@example.com",
+    rank: roleRank.crew,
+  },
+  {
+    userId: "seed-user-ragnar",
+    displayName: "Ragnar",
+    email: "ragnar.seed@example.com",
+    rank: roleRank.crew,
+  },
+  {
+    userId: "seed-user-odette",
+    displayName: "Odette",
+    email: "odette.seed@example.com",
+    rank: roleRank.crew,
+  },
+  {
+    userId: "seed-user-fitchner",
+    displayName: "Fitchner",
+    email: "fitchner.seed@example.com",
+    rank: roleRank.lead,
   },
 ] as const;
 
@@ -373,58 +426,39 @@ async function main() {
           userId: owner.userId,
         });
 
-        const zoneA = await tx.eventZone.create({
-          data: {
-            eventId: event.id,
-            name: spec.zones.primary,
-            sortOrder: 0,
-          },
-        });
-        const zoneB = await tx.eventZone.create({
-          data: {
-            eventId: event.id,
-            name: spec.zones.secondary,
-            sortOrder: 1,
-          },
-        });
-
-        const splitAt = Math.ceil(spec.zones.rooms.length / 2);
+        const createdZones: { id: string }[] = [];
         const createdRooms: { id: string; zoneId: string }[] = [];
-        for (let i = 0; i < spec.zones.rooms.length; i++) {
-          const inPrimary = i < splitAt;
-          const zoneId = inPrimary ? zoneA.id : zoneB.id;
-          const room = await tx.eventRoom.create({
+
+        for (let z = 0; z < spec.zones.length; z++) {
+          const zoneSpec = spec.zones[z]!;
+          const zone = await tx.eventZone.create({
             data: {
               eventId: event.id,
-              zoneId,
-              name: spec.zones.rooms[i],
-              sortOrder: inPrimary ? i : i - splitAt,
+              name: zoneSpec.name,
+              sortOrder: z,
             },
           });
-          createdRooms.push({ id: room.id, zoneId });
+          createdZones.push({ id: zone.id });
+
+          for (let r = 0; r < zoneSpec.rooms.length; r++) {
+            const room = await tx.eventRoom.create({
+              data: {
+                eventId: event.id,
+                zoneId: zone.id,
+                name: zoneSpec.rooms[r]!,
+                sortOrder: r,
+              },
+            });
+            createdRooms.push({ id: room.id, zoneId: zone.id });
+          }
         }
 
-        // Live event: put fake crew on coverage so boards look populated.
+        // Live event: every fake staffer on a room; rotate zone coverage too.
         if (spec.key === "live") {
-          const byId = (id: string) =>
-            staffMemberships.find((s) => s.userId === id);
-
-          const coveragePlan: {
-            userId: string;
-            roomIndex: number;
-            zone?: "secondary";
-          }[] = [
-            { userId: "seed-user-alex", roomIndex: 0 },
-            { userId: "seed-user-casey", roomIndex: 1, zone: "secondary" },
-            { userId: "seed-user-dana", roomIndex: 2 },
-            { userId: "seed-user-frankie", roomIndex: 3 },
-            { userId: "seed-user-ellis", roomIndex: 4 },
-          ];
-
-          for (const plan of coveragePlan) {
-            const staff = byId(plan.userId);
-            const room = createdRooms[plan.roomIndex];
-            if (!staff || !room) continue;
+          for (let i = 0; i < staffMemberships.length; i++) {
+            const staff = staffMemberships[i]!;
+            const room = createdRooms[i % createdRooms.length]!;
+            const zone = createdZones[i % createdZones.length]!;
 
             await tx.eventRoomCoverage.create({
               data: {
@@ -435,16 +469,14 @@ async function main() {
               },
             });
 
-            if (plan.zone === "secondary") {
-              await tx.eventZoneCoverage.create({
-                data: {
-                  zoneId: zoneB.id,
-                  membershipId: staff.membershipId,
-                  eventRank: staff.rank,
-                  assignedBy: owner.userId,
-                },
-              });
-            }
+            await tx.eventZoneCoverage.create({
+              data: {
+                zoneId: zone.id,
+                membershipId: staff.membershipId,
+                eventRank: staff.rank,
+                assignedBy: owner.userId,
+              },
+            });
           }
         }
 
@@ -457,7 +489,7 @@ async function main() {
 
       return { workspaceId: workspace.id, events: createdEvents };
     },
-    { maxWait: 15_000, timeout: 60_000 },
+    { maxWait: 20_000, timeout: 120_000 },
   );
 
   console.log("");

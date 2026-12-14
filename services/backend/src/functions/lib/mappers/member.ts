@@ -7,11 +7,15 @@ export type MembershipWithWorkspaceRole = Membership & {
   workspaceRole: WorkspaceRole;
 };
 
-export function membershipToApi(m: MembershipWithWorkspaceRole) {
+export function membershipToApi(
+  m: MembershipWithWorkspaceRole,
+  extras?: { displayName?: string | null },
+) {
   return {
     id: m.id,
     userId: m.userId,
     email: m.email,
+    displayName: extras?.displayName?.trim() || null,
     status: m.status,
     joinedAt: m.joinedAt,
     workspaceRoleId: m.workspaceRoleId,

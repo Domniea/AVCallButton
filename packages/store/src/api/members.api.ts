@@ -26,6 +26,8 @@ export type WorkspaceMember = {
   id: string;
   userId: string;
   email: string | null;
+  /** From UserProfile when present; otherwise null (UI falls back to email). */
+  displayName: string | null;
   status: string;
   joinedAt: string;
   workspaceRoleId: string;
@@ -74,6 +76,19 @@ export async function updateMemberWorkspaceRole(
   await api.patch(
     `/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}`,
     { role },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+}
+
+/** Owner-only remove from org (`DELETE .../members/{userId}`). */
+export async function removeWorkspaceMember(
+  token: string,
+  workspaceId: string,
+  userId: string,
+): Promise<void> {
+  const api = getApiClient();
+  await api.delete(
+    `/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}`,
     { headers: { Authorization: `Bearer ${token}` } },
   );
 }

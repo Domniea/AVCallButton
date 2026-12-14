@@ -33,6 +33,7 @@ import {
 
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseCard } from "../../../components/BaseCard";
+import { ListRow } from "../../../components/ListRow";
 import { ScreenLayout } from "../../../components/ScreenLayout";
 import { HStack, Text, VStack } from "../../../components/ui/layout";
 import { useThemeColors } from "../../../hooks/useThemeColors";
@@ -89,6 +90,8 @@ export default function WorkspaceStaff() {
     workspace &&
       hasPermissionForRank(workspace.roleRank, "workspace:viewMembers"),
   );
+  /** Managers+ (same floor as viewing the list) can open member admin. */
+  const canOpenMemberDetail = canViewMembers;
   const label = workspace ? workspaceDisplayName(workspace) : "Workspace";
   const roles = rolesByWorkspaceId[workspaceId] ?? [];
   const inviteRankOptions = useMemo(
@@ -224,26 +227,43 @@ export default function WorkspaceStaff() {
     [dispatch, workspaceId],
   );
 
+  const openMember = useCallback(
+    (m: WorkspaceMember) => {
+      if (!canOpenMemberDetail) return;
+      navigation.navigate("workspaceMemberDetail", {
+        workspaceId,
+        userId: m.userId,
+        email: m.email,
+        displayName: m.displayName ?? null,
+        roleName: m.roleName || m.role || `Rank ${m.roleRank}`,
+        roleRank: m.roleRank,
+        joinedAt: m.joinedAt,
+      });
+    },
+    [canOpenMemberDetail, navigation, workspaceId],
+  );
+
   const renderMember = useCallback(
     ({ item: m }: { item: WorkspaceMember }) => (
-      <View
-        style={[
-          styles.memberRow,
-          { backgroundColor: surface, borderColor: border },
-        ]}
-      >
-        <Text fontSize="sm" fontWeight="semibold" color={text}>
-          {personLabel({
-            email: m.email,
-            fallback: m.userId,
-          })}
-        </Text>
-        <Text fontSize="xs" color={muted}>
-          {m.roleName || m.role || `Rank ${m.roleRank}`}
-        </Text>
-      </View>
+      <ListRow
+        title={personLabel({
+          displayName: m.displayName,
+          email: m.email,
+          fallback: m.userId,
+        })}
+        subtitle={[
+          m.roleName || m.role || `Rank ${m.roleRank}`,
+          m.email && m.displayName ? m.email : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        compact
+        onPress={
+          canOpenMemberDetail ? () => openMember(m) : undefined
+        }
+      />
     ),
-    [border, muted, surface, text],
+    [canOpenMemberDetail, openMember],
   );
 
   const listHeader = useMemo(() => {
@@ -498,13 +518,6 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: 10,
-  },
-  memberRow: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 2,
   },
   inviteRow: {
     borderWidth: 1,

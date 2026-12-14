@@ -30,6 +30,11 @@ interface ScreenLayoutProps {
   /** Trailing control in the in-screen header (e.g. Snooze). */
   headerRight?: ReactNode;
   refreshControl?: ReactElement<RefreshControlProps>;
+  /**
+   * When false, skip the outer ScrollView so children can own scrolling
+   * (e.g. FlatList). Default true.
+   */
+  scroll?: boolean;
   children: ReactNode;
 }
 
@@ -41,6 +46,7 @@ export function ScreenLayout({
   maxW = "960",
   headerRight,
   refreshControl,
+  scroll = true,
   children,
 }: ScreenLayoutProps) {
   const navigation = useNavigation();
@@ -79,6 +85,53 @@ export function ScreenLayout({
 
   const topPad = (nativeHeaderVisible ? 0 : insets.top) + 16;
 
+  const header =
+    showBackButton || showMenuButton || title || headerRight ? (
+      <View style={styles.header}>
+        {showBackButton ? (
+          <ScreenBackButton />
+        ) : showMenuButton ? (
+          <ScreenMenuButton />
+        ) : null}
+        {title ? (
+          <View style={styles.titleBlock}>
+            <Text style={[styles.title, { color: text }]}>{title}</Text>
+            {subtitle ? (
+              <Text style={[styles.subtitle, { color: muted }]}>
+                {subtitle}
+              </Text>
+            ) : null}
+          </View>
+        ) : (
+          <View style={styles.titleBlock} />
+        )}
+        {headerRight ? (
+          <View style={styles.headerRight}>{headerRight}</View>
+        ) : null}
+      </View>
+    ) : subtitle ? (
+      <Text style={[styles.subtitle, { color: muted }]}>{subtitle}</Text>
+    ) : null;
+
+  if (!scroll) {
+    return (
+      <View style={[styles.root, { backgroundColor: bg }]}>
+        <View
+          style={[
+            styles.content,
+            styles.contentFill,
+            { paddingTop: topPad, paddingBottom: insets.bottom + 16 },
+          ]}
+        >
+          <View style={[styles.inner, styles.innerFill, { maxWidth }]}>
+            {header}
+            <View style={styles.bodyFill}>{children}</View>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.root, { backgroundColor: bg }]}>
       <ScrollView
@@ -88,33 +141,7 @@ export function ScreenLayout({
         keyboardShouldPersistTaps="handled"
       >
         <View style={[styles.inner, { maxWidth }]}>
-          {showBackButton || showMenuButton || title || headerRight ? (
-            <View style={styles.header}>
-              {showBackButton ? (
-                <ScreenBackButton />
-              ) : showMenuButton ? (
-                <ScreenMenuButton />
-              ) : null}
-              {title ? (
-                <View style={styles.titleBlock}>
-                  <Text style={[styles.title, { color: text }]}>{title}</Text>
-                  {subtitle ? (
-                    <Text style={[styles.subtitle, { color: muted }]}>
-                      {subtitle}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : (
-                <View style={styles.titleBlock} />
-              )}
-              {headerRight ? (
-                <View style={styles.headerRight}>{headerRight}</View>
-              ) : null}
-            </View>
-          ) : subtitle ? (
-            <Text style={[styles.subtitle, { color: muted }]}>{subtitle}</Text>
-          ) : null}
-
+          {header}
           {children}
         </View>
       </ScrollView>
@@ -130,10 +157,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 32,
   },
+  contentFill: {
+    flex: 1,
+    paddingBottom: 0,
+  },
   inner: {
     width: "100%",
     alignSelf: "center",
     gap: 16,
+  },
+  innerFill: {
+    flex: 1,
+  },
+  bodyFill: {
+    flex: 1,
+    minHeight: 0,
   },
   header: {
     flexDirection: "row",

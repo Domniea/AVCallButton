@@ -2,7 +2,7 @@
  * Seed a standalone demo org for UI / lifecycle work.
  *
  * Creates (or resets) "Demo Organization" with:
- *   - Upcoming (DRAFT), Live (ACTIVE), History (ENDED) events
+ *   - Upcoming / Live / History events (named venues, not "Demo · …")
  *   - Owner membership + roster on every demo event
  *   - Fake staff profiles (display-only; they cannot log in)
  *   - Zones / rooms / light coverage on Live
@@ -41,18 +41,60 @@ const DEFAULT_SEED_OWNER = {
 const DEMO_EVENTS = [
   {
     key: "upcoming",
-    name: "Demo · Upcoming",
+    name: "Mountain West Tech Summit",
     status: EventStatus.DRAFT,
+    location: "Salt Palace Convention Center",
+    venue: "Exhibit Hall A",
+    zones: {
+      primary: "Exhibit Floor",
+      secondary: "Breakout Wing",
+      rooms: [
+        "Hall A-1",
+        "Hall A-2",
+        "Hall A-3",
+        "Breakout 1",
+        "Breakout 2",
+        "Breakout 3",
+      ],
+    },
   },
   {
     key: "live",
-    name: "Demo · Live",
+    name: "Intermountain AV Expo",
     status: EventStatus.ACTIVE,
+    location: "Marriott Downtown Salt Lake City",
+    venue: "Grand Ballroom",
+    zones: {
+      primary: "Ballroom",
+      secondary: "Salon Wing",
+      rooms: [
+        "Grand Ballroom North",
+        "Grand Ballroom South",
+        "Grand Ballroom East",
+        "Salon 1",
+        "Salon 2",
+        "Salon 3",
+      ],
+    },
   },
   {
     key: "history",
-    name: "Demo · History",
+    name: "Desert Media Conference",
     status: EventStatus.ENDED,
+    location: "Utah Valley Convention Center",
+    venue: "Hall C",
+    zones: {
+      primary: "Main Hall",
+      secondary: "Meeting Rooms",
+      rooms: [
+        "Hall C-East",
+        "Hall C-West",
+        "Hall C-Center",
+        "Meeting Room 1",
+        "Meeting Room 2",
+        "Meeting Room 3",
+      ],
+    },
   },
 ] as const;
 
@@ -73,6 +115,24 @@ const FAKE_STAFF = [
     userId: "seed-user-casey",
     displayName: "Casey Nguyen",
     email: "casey.seed@example.com",
+    rank: roleRank.crew,
+  },
+  {
+    userId: "seed-user-dana",
+    displayName: "Dana Ortiz",
+    email: "dana.seed@example.com",
+    rank: roleRank.crew,
+  },
+  {
+    userId: "seed-user-ellis",
+    displayName: "Ellis Park",
+    email: "ellis.seed@example.com",
+    rank: roleRank.lead,
+  },
+  {
+    userId: "seed-user-frankie",
+    displayName: "Frankie Brooks",
+    email: "frankie.seed@example.com",
     rank: roleRank.crew,
   },
 ] as const;
@@ -197,198 +257,208 @@ async function main() {
     );
   }
 
-  const result = await prisma.$transaction(async (tx) => {
-    const workspace = await tx.workspace.create({
-      data: { name: DEMO_ORG_NAME, type: "org" },
-    });
-    const ownerRole = await seedDefaultWorkspaceRoles(tx, workspace.id);
-    const roles = await tx.workspaceRole.findMany({
-      where: { workspaceId: workspace.id },
-      select: { uuid: true, rank: true },
-    });
-    const roleByRank = Object.fromEntries(
-      roles.map((r) => [r.rank, r.uuid] as const),
-    ) as Record<number, string>;
-
-    const ownerMembership = await tx.membership.create({
-      data: {
-        userId: owner.userId,
-        email: owner.email,
-        workspaceId: workspace.id,
-        workspaceRoleId: ownerRole.uuid,
-        type: MembershipType.INTERNAL,
-        status: MembershipStatus.ACTIVE,
-      },
-    });
-
-    await tx.userProfile.upsert({
-      where: { userId: owner.userId },
-      create: {
-        userId: owner.userId,
-        displayName: owner.displayName,
-      },
-      update: { displayName: owner.displayName },
-    });
-
-    const staffMemberships: {
-      userId: string;
-      membershipId: string;
-      rank: number;
-      roleId: string;
-    }[] = [];
-
-    for (const staff of FAKE_STAFF) {
-      const roleId = roleByRank[staff.rank];
-      if (!roleId) throw new Error(`Missing role for rank ${staff.rank}`);
-
-      await tx.userProfile.upsert({
-        where: { userId: staff.userId },
-        create: {
-          userId: staff.userId,
-          displayName: staff.displayName,
-        },
-        update: { displayName: staff.displayName },
+  const result = await prisma.$transaction(
+    async (tx) => {
+      const workspace = await tx.workspace.create({
+        data: { name: DEMO_ORG_NAME, type: "org" },
       });
+      const ownerRole = await seedDefaultWorkspaceRoles(tx, workspace.id);
+      const roles = await tx.workspaceRole.findMany({
+        where: { workspaceId: workspace.id },
+        select: { uuid: true, rank: true },
+      });
+      const roleByRank = Object.fromEntries(
+        roles.map((r) => [r.rank, r.uuid] as const),
+      ) as Record<number, string>;
 
-      const membership = await tx.membership.create({
+      const ownerMembership = await tx.membership.create({
         data: {
-          userId: staff.userId,
-          email: staff.email,
+          userId: owner.userId,
+          email: owner.email,
           workspaceId: workspace.id,
-          workspaceRoleId: roleId,
+          workspaceRoleId: ownerRole.uuid,
           type: MembershipType.INTERNAL,
           status: MembershipStatus.ACTIVE,
         },
       });
-      staffMemberships.push({
-        userId: staff.userId,
-        membershipId: membership.id,
-        rank: staff.rank,
-        roleId,
-      });
-    }
 
-    const createdEvents: { name: string; id: string; status: string }[] = [];
-
-    for (const spec of DEMO_EVENTS) {
-      const event = await tx.event.create({
-        data: {
-          name: spec.name,
-          status: spec.status,
-          workspaceId: workspace.id,
-          location: "Demo Convention Center",
-          venue: "Hall B",
-          // Status drives phase; keep times null so seed is not clock-dependent.
-          startTime: null,
-          endTime: null,
+      await tx.userProfile.upsert({
+        where: { userId: owner.userId },
+        create: {
+          userId: owner.userId,
+          displayName: owner.displayName,
         },
+        update: { displayName: owner.displayName },
       });
 
-      await tx.eventAssignment.create({
-        data: {
-          eventId: event.id,
-          membershipId: ownerMembership.id,
-          workspaceRoleId: ownerRole.uuid,
-          eventRank: roleRank.owner,
-          assignedBy: owner.userId,
-        },
-      });
+      const staffMemberships: {
+        userId: string;
+        membershipId: string;
+        rank: number;
+        roleId: string;
+      }[] = [];
 
-      for (const staff of staffMemberships) {
-        await tx.eventAssignment.create({
-          data: {
-            eventId: event.id,
-            membershipId: staff.membershipId,
-            workspaceRoleId: staff.roleId,
-            eventRank: staff.rank,
-            assignedBy: owner.userId,
+      for (const staff of FAKE_STAFF) {
+        const roleId = roleByRank[staff.rank];
+        if (!roleId) throw new Error(`Missing role for rank ${staff.rank}`);
+
+        await tx.userProfile.upsert({
+          where: { userId: staff.userId },
+          create: {
+            userId: staff.userId,
+            displayName: staff.displayName,
           },
+          update: { displayName: staff.displayName },
+        });
+
+        const membership = await tx.membership.create({
+          data: {
+            userId: staff.userId,
+            email: staff.email,
+            workspaceId: workspace.id,
+            workspaceRoleId: roleId,
+            type: MembershipType.INTERNAL,
+            status: MembershipStatus.ACTIVE,
+          },
+        });
+        staffMemberships.push({
+          userId: staff.userId,
+          membershipId: membership.id,
+          rank: staff.rank,
+          roleId,
         });
       }
 
-      await addUserToEventGroupThread(tx, {
-        workspaceId: workspace.id,
-        eventId: event.id,
-        userId: owner.userId,
-      });
+      const createdEvents: { name: string; id: string; status: string }[] = [];
 
-      const zoneA = await tx.eventZone.create({
-        data: { eventId: event.id, name: "Main Hall", sortOrder: 0 },
-      });
-      const zoneB = await tx.eventZone.create({
-        data: { eventId: event.id, name: "Breakouts", sortOrder: 1 },
-      });
+      for (const spec of DEMO_EVENTS) {
+        const event = await tx.event.create({
+          data: {
+            name: spec.name,
+            status: spec.status,
+            workspaceId: workspace.id,
+            location: spec.location,
+            venue: spec.venue,
+            // Status drives phase; keep times null so seed is not clock-dependent.
+            startTime: null,
+            endTime: null,
+          },
+        });
 
-      const room1 = await tx.eventRoom.create({
-        data: {
-          eventId: event.id,
-          zoneId: zoneA.id,
-          name: "Room 101",
-          sortOrder: 0,
-        },
-      });
-      const room2 = await tx.eventRoom.create({
-        data: {
-          eventId: event.id,
-          zoneId: zoneA.id,
-          name: "Room 102",
-          sortOrder: 1,
-        },
-      });
-      await tx.eventRoom.create({
-        data: {
-          eventId: event.id,
-          zoneId: zoneB.id,
-          name: "Breakout A",
-          sortOrder: 0,
-        },
-      });
+        await tx.eventAssignment.create({
+          data: {
+            eventId: event.id,
+            membershipId: ownerMembership.id,
+            workspaceRoleId: ownerRole.uuid,
+            eventRank: roleRank.owner,
+            assignedBy: owner.userId,
+          },
+        });
 
-      // Live event: put fake crew on coverage so boards look populated.
-      if (spec.key === "live") {
-        const alex = staffMemberships.find((s) => s.userId === "seed-user-alex");
-        const casey = staffMemberships.find(
-          (s) => s.userId === "seed-user-casey",
-        );
-        if (alex) {
-          await tx.eventRoomCoverage.create({
+        for (const staff of staffMemberships) {
+          await tx.eventAssignment.create({
             data: {
-              roomId: room1.id,
-              membershipId: alex.membershipId,
-              eventRank: alex.rank,
+              eventId: event.id,
+              membershipId: staff.membershipId,
+              workspaceRoleId: staff.roleId,
+              eventRank: staff.rank,
               assignedBy: owner.userId,
             },
           });
         }
-        if (casey) {
-          await tx.eventZoneCoverage.create({
+
+        await addUserToEventGroupThread(tx, {
+          workspaceId: workspace.id,
+          eventId: event.id,
+          userId: owner.userId,
+        });
+
+        const zoneA = await tx.eventZone.create({
+          data: {
+            eventId: event.id,
+            name: spec.zones.primary,
+            sortOrder: 0,
+          },
+        });
+        const zoneB = await tx.eventZone.create({
+          data: {
+            eventId: event.id,
+            name: spec.zones.secondary,
+            sortOrder: 1,
+          },
+        });
+
+        const splitAt = Math.ceil(spec.zones.rooms.length / 2);
+        const createdRooms: { id: string; zoneId: string }[] = [];
+        for (let i = 0; i < spec.zones.rooms.length; i++) {
+          const inPrimary = i < splitAt;
+          const zoneId = inPrimary ? zoneA.id : zoneB.id;
+          const room = await tx.eventRoom.create({
             data: {
-              zoneId: zoneB.id,
-              membershipId: casey.membershipId,
-              eventRank: casey.rank,
-              assignedBy: owner.userId,
+              eventId: event.id,
+              zoneId,
+              name: spec.zones.rooms[i],
+              sortOrder: inPrimary ? i : i - splitAt,
             },
           });
-          await tx.eventRoomCoverage.create({
-            data: {
-              roomId: room2.id,
-              membershipId: casey.membershipId,
-              eventRank: casey.rank,
-              assignedBy: owner.userId,
-            },
-          });
+          createdRooms.push({ id: room.id, zoneId });
         }
+
+        // Live event: put fake crew on coverage so boards look populated.
+        if (spec.key === "live") {
+          const byId = (id: string) =>
+            staffMemberships.find((s) => s.userId === id);
+
+          const coveragePlan: {
+            userId: string;
+            roomIndex: number;
+            zone?: "secondary";
+          }[] = [
+            { userId: "seed-user-alex", roomIndex: 0 },
+            { userId: "seed-user-casey", roomIndex: 1, zone: "secondary" },
+            { userId: "seed-user-dana", roomIndex: 2 },
+            { userId: "seed-user-frankie", roomIndex: 3 },
+            { userId: "seed-user-ellis", roomIndex: 4 },
+          ];
+
+          for (const plan of coveragePlan) {
+            const staff = byId(plan.userId);
+            const room = createdRooms[plan.roomIndex];
+            if (!staff || !room) continue;
+
+            await tx.eventRoomCoverage.create({
+              data: {
+                roomId: room.id,
+                membershipId: staff.membershipId,
+                eventRank: staff.rank,
+                assignedBy: owner.userId,
+              },
+            });
+
+            if (plan.zone === "secondary") {
+              await tx.eventZoneCoverage.create({
+                data: {
+                  zoneId: zoneB.id,
+                  membershipId: staff.membershipId,
+                  eventRank: staff.rank,
+                  assignedBy: owner.userId,
+                },
+              });
+            }
+          }
+        }
+
+        createdEvents.push({
+          name: event.name,
+          id: event.id,
+          status: event.status,
+        });
       }
 
-      createdEvents.push({
-        name: event.name,
-        id: event.id,
-        status: event.status,
-      });
-    }
-
-    return { workspaceId: workspace.id, events: createdEvents };
-  });
+      return { workspaceId: workspace.id, events: createdEvents };
+    },
+    { maxWait: 15_000, timeout: 60_000 },
+  );
 
   console.log("");
   console.log(`Seeded ${DEMO_ORG_NAME}`);

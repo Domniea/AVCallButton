@@ -4,6 +4,7 @@ import { workspaceReducer } from "./workspace/workspaceSlice";
 import { eventsReducer } from "./events/eventsSlice";
 import { rosterReducer } from "./roster/rosterSlice";
 import { crewDashReducer } from "./crewDash/crewDashSlice";
+import { invitesReducer } from "./invites/invitesSlice";
 
 export const createStore = () =>
   configureStore({
@@ -13,6 +14,7 @@ export const createStore = () =>
       events: eventsReducer,
       roster: rosterReducer,
       crewDash: crewDashReducer,
+      invites: invitesReducer,
     },
     middleware: (getDefaultMiddleware) =>
       getDefaultMiddleware({

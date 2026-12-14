@@ -16,6 +16,7 @@ import { useDispatch, useSelector } from "react-redux";
 
 import type { AppDispatch, RootState, WorkspaceSummary } from "@av/store";
 import {
+  canAccessWorkspaceDash,
   fetchEventsThunk,
   fetchWorkspacesThunk,
   setActiveWorkspace,
@@ -31,7 +32,6 @@ import {
   type LastSession,
 } from "../lib/lastSession";
 import { canAccessAdminDash, resolveViewMode } from "../lib/viewMode";
-import { canManageOrgWorkspace } from "../lib/workspaceAdmin";
 import { workspaceDisplayName } from "../lib/workspaceDisplayName";
 import { useEventDrawer } from "./EventDrawerContext";
 import type { MainStackParamList } from "./types";
@@ -132,7 +132,6 @@ export function AppDrawer() {
   const roleRank = workspace?.roleRank ?? 0;
   const mode = resolveViewMode(roleRank, viewMode);
   const isLead = mode === "admin" && canAccessAdminDash(roleRank);
-  const showOrgSettings = canManageOrgWorkspace(workspace);
   const roleLabel =
     (crewEventId === session?.eventId
       ? crewDetail?.assignment?.roleName?.trim()
@@ -265,26 +264,33 @@ export function AppDrawer() {
         onPress: () => goTab("dash", "eventStaff"),
       },
       {
-        key: "workspaceSettings",
-        label: "Workspace settings",
+        key: "workspaceHome",
+        label: "Workspace",
         icon: "business-outline",
-        orgAdminOnly: true,
+        requiresInternalWorkspace: true,
         onPress: () =>
-          runAndClose(() => navigation.navigate("settingsWorkspace")),
+          runAndClose(() => {
+            if (!session?.workspaceId) return;
+            navigation.navigate("eventSelector", {
+              workspaceId: session.workspaceId,
+            });
+          }),
       },
       {
         key: "settings",
-        label: "Settings",
+        label: "Account",
         icon: "settings-outline",
         onPress: () => runAndClose(() => navigation.navigate("settings")),
       },
     ];
     return rows.filter((row) => {
-      if (row.orgAdminOnly) return showOrgSettings;
+      if (row.requiresInternalWorkspace) {
+        return Boolean(workspace && canAccessWorkspaceDash(workspace));
+      }
       if (row.leadOnly) return isLead;
       return true;
     });
-  }, [goTab, isLead, navigation, runAndClose, showOrgSettings]);
+  }, [goTab, isLead, navigation, runAndClose, session?.workspaceId, workspace]);
 
   if (!visible) return null;
 

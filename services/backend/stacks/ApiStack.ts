@@ -103,6 +103,8 @@ export function ApiStack({ stack }: StackContext) {
         "src/functions/events/roster/list.handler",
       "DELETE /events/{eventId}/roster/pending-invites/{eventInviteId}":
         "src/functions/events/roster/deletePendingInvite.handler",
+      "POST /events/{eventId}/roster/pending-invites/{eventInviteId}/resend":
+        "src/functions/events/roster/resendPendingInvite.handler",
       "POST /events/{eventId}/roster/assignments":
         "src/functions/events/roster/assign.handler",
       "PATCH /events/{eventId}/roster/assignments/{assignmentId}":
@@ -124,6 +126,8 @@ export function ApiStack({ stack }: StackContext) {
       "POST /invites/accept": "src/functions/invites/accept.handler",
       "PATCH /workspaces/{workspaceId}/invites/{inviteId}/revoke":
         "src/functions/invites/revoke.handler",
+      "POST /workspaces/{workspaceId}/invites/{inviteId}/resend":
+        "src/functions/invites/resend.handler",
 
       // Public (no auth) — guest QR call flow
       "GET /public/call/{callToken}/meta": {

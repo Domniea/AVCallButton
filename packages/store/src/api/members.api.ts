@@ -22,6 +22,18 @@ export type MemberLookupNotFound = {
 
 export type MemberLookupResponse = MemberLookupFound | MemberLookupNotFound;
 
+export type WorkspaceMember = {
+  id: string;
+  userId: string;
+  email: string | null;
+  status: string;
+  joinedAt: string;
+  workspaceRoleId: string;
+  role: string | null;
+  roleRank: number;
+  roleName: string;
+};
+
 /** Single-email workspace check for assign UI (no member list). */
 export async function lookupMemberByEmail(
   token: string,
@@ -37,6 +49,18 @@ export async function lookupMemberByEmail(
     },
   );
   return res.data;
+}
+
+export async function fetchWorkspaceMembers(
+  token: string,
+  workspaceId: string,
+): Promise<WorkspaceMember[]> {
+  const api = getApiClient();
+  const res = await api.get<{ members: WorkspaceMember[] }>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/members`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return res.data.members;
 }
 
 /** Owner-only workspace tier change (`PATCH .../members/{userId}`). */

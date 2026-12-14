@@ -60,11 +60,18 @@ export async function fetchEventRoster(
   return res.data;
 }
 
+export type AssignStaffResponse = {
+  status:
+    | "queued_workspace_and_event_invite"
+    | "reactivated_and_assigned"
+    | "assigned";
+};
+
 export async function assignStaff(
   token: string,
   eventId: string,
   data: AssignStaffData,
-): Promise<void> {
+): Promise<AssignStaffResponse> {
   const api = getApiClient();
   const body: AssignStaffData = {
     email: data.email,
@@ -73,9 +80,12 @@ export async function assignStaff(
   if (data.workspaceRoleRank != null) {
     body.workspaceRoleRank = data.workspaceRoleRank;
   }
-  await api.post(`/events/${eventId}/roster/assignments`, body, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  const res = await api.post<AssignStaffResponse>(
+    `/events/${eventId}/roster/assignments`,
+    body,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return res.data;
 }
 
 export type UpdateRosterAssignmentData = {
@@ -96,4 +106,36 @@ export async function updateRosterAssignment(
     data,
     { headers: { Authorization: `Bearer ${token}` } },
   );
+}
+
+export async function resendPendingRosterInvite(
+  token: string,
+  eventId: string,
+  eventInviteId: string,
+): Promise<{ resent: true; id: string; email: string; expiresAt: string }> {
+  const api = getApiClient();
+  const res = await api.post<{
+    resent: true;
+    id: string;
+    email: string;
+    expiresAt: string;
+  }>(
+    `/events/${eventId}/roster/pending-invites/${encodeURIComponent(eventInviteId)}/resend`,
+    {},
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return res.data;
+}
+
+export async function deletePendingRosterInvite(
+  token: string,
+  eventId: string,
+  eventInviteId: string,
+): Promise<{ deleted: true; id: string }> {
+  const api = getApiClient();
+  const res = await api.delete<{ deleted: true; id: string }>(
+    `/events/${eventId}/roster/pending-invites/${encodeURIComponent(eventInviteId)}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return res.data;
 }

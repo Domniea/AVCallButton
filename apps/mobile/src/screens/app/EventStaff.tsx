@@ -1,14 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Alert } from "react-native";
 import { Text, VStack } from "../../../components/ui/layout";
 import { useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
 import { useSelector } from "react-redux";
 
-import type { RootState, RosterAssignment } from "@av/store";
+import type { RootState, RosterAssignment, RosterPendingInvite } from "@av/store";
 import {
+  deletePendingInviteThunk,
   fetchRosterThunk,
   fetchWorkspaceRolesThunk,
   personLabel,
+  resendPendingInviteThunk,
   updateRosterAssignmentThunk,
 } from "@av/store";
 import { roleRank } from "@av/store/src/permissions";
@@ -30,6 +33,7 @@ import { useEventScreenData } from "../../event/useEventScreenData";
 import { rankOptionsFromRoles } from "../../lib/workspaceRoleLabels";
 import type { DashStackParamList } from "../../navigation/types";
 import AssignStaffModal from "./AssignStaffModal";
+import BulkAssignStaffModal from "./BulkAssignStaffModal";
 
 type EventStaffRoute = RouteProp<DashStackParamList, "eventStaff">;
 
@@ -39,10 +43,16 @@ export default function EventStaffScreen() {
   const { workspaceId, eventId } = route.params;
   const { muted, text } = useThemeColors();
   const [isAssignStaffOpen, setIsAssignStaffOpen] = useState(false);
+  const [isBulkAssignOpen, setIsBulkAssignOpen] = useState(false);
   const [editing, setEditing] = useState<RosterAssignment | null>(null);
   const [draftRank, setDraftRank] = useState(roleRank.crew);
   const [savingRank, setSavingRank] = useState(false);
   const [rankError, setRankError] = useState<string | null>(null);
+  const [pendingActionId, setPendingActionId] = useState<string | null>(null);
+  const [pendingActionError, setPendingActionError] = useState<string | null>(
+    null,
+  );
+  const [assignNotice, setAssignNotice] = useState<string | null>(null);
 
   const myWorkspaceRank = useSelector((state: RootState) => {
     const ws = state.workspace.workspaces.find(
@@ -79,6 +89,61 @@ export default function EventStaffScreen() {
     setDraftRank(row.eventRank);
     setRankError(null);
   }, []);
+
+  const onResendInvite = useCallback(
+    (row: RosterPendingInvite) => {
+      setPendingActionError(null);
+      setPendingActionId(row.id);
+      void dispatch(
+        resendPendingInviteThunk({ eventId, eventInviteId: row.id }),
+      )
+        .unwrap()
+        .then(() => {
+          Alert.alert("Invite resent", `Sent again to ${row.email ?? "them"}.`);
+        })
+        .catch((err: unknown) => {
+          setPendingActionError(
+            typeof err === "string" ? err : "Could not resend invite.",
+          );
+        })
+        .finally(() => setPendingActionId(null));
+    },
+    [dispatch, eventId],
+  );
+
+  const onRemoveInvite = useCallback(
+    (row: RosterPendingInvite) => {
+      Alert.alert(
+        "Remove invite?",
+        `Remove ${row.email ?? "this pending invite"} from the event roster?`,
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Remove",
+            style: "destructive",
+            onPress: () => {
+              setPendingActionError(null);
+              setPendingActionId(row.id);
+              void dispatch(
+                deletePendingInviteThunk({
+                  eventId,
+                  eventInviteId: row.id,
+                }),
+              )
+                .unwrap()
+                .catch((err: unknown) => {
+                  setPendingActionError(
+                    typeof err === "string" ? err : "Could not remove invite.",
+                  );
+                })
+                .finally(() => setPendingActionId(null));
+            },
+          },
+        ],
+      );
+    },
+    [dispatch, eventId],
+  );
 
   const rankOptions = useMemo(() => {
     const ceiling = Math.min(myWorkspaceRank, roleRank.manager);
@@ -176,6 +241,18 @@ export default function EventStaffScreen() {
             </VStack>
           )}
 
+          {pendingActionError ? (
+            <Text fontSize="sm" color="red.500" mb={3}>
+              {pendingActionError}
+            </Text>
+          ) : null}
+
+          {assignNotice ? (
+            <Text fontSize="sm" color={muted} mb={3}>
+              {assignNotice}
+            </Text>
+          ) : null}
+
           {rosterMatchesEvent &&
             assignments.length === 0 &&
             pendingInvites.length === 0 && (
@@ -213,17 +290,38 @@ export default function EventStaffScreen() {
                       fallback: "Pending invite",
                     })}
                     email={p.email}
-                    subtitle={pendingSubtitle(p)}
+                    subtitle={
+                      pendingActionId === p.id
+                        ? "Working…"
+                        : pendingSubtitle(p)
+                    }
                     badge="Pending"
+                    onResendInvite={
+                      p.inviteId && pendingActionId == null
+                        ? () => onResendInvite(p)
+                        : undefined
+                    }
+                    onRemoveInvite={
+                      pendingActionId == null
+                        ? () => onRemoveInvite(p)
+                        : undefined
+                    }
                   />
                 ))}
               </VStack>
             )}
 
-          <BaseButton
-            title="Assign staff"
-            onPress={() => setIsAssignStaffOpen(true)}
-          />
+          <VStack space={2}>
+            <BaseButton
+              title="Assign staff"
+              onPress={() => setIsAssignStaffOpen(true)}
+            />
+            <BaseButton
+              title="Bulk invite"
+              variety="secondary"
+              onPress={() => setIsBulkAssignOpen(true)}
+            />
+          </VStack>
         </BaseCard>
       </ScreenLayout>
 
@@ -232,6 +330,20 @@ export default function EventStaffScreen() {
         workspaceId={workspaceId}
         eventId={eventId}
         onClose={() => setIsAssignStaffOpen(false)}
+        onAssigned={(message) => {
+          setPendingActionError(null);
+          setAssignNotice(message);
+        }}
+      />
+      <BulkAssignStaffModal
+        isOpen={isBulkAssignOpen}
+        workspaceId={workspaceId}
+        eventId={eventId}
+        onClose={() => setIsBulkAssignOpen(false)}
+        onDone={(summary) => {
+          setPendingActionError(null);
+          setAssignNotice(summary);
+        }}
       />
 
       <BaseBottomSheet

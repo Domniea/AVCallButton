@@ -13,6 +13,8 @@ import SettingsEvent from "../screens/settings/SettingsEvent";
 import SettingsNotifications from "../screens/settings/SettingsNotifications";
 import SettingsProfile from "../screens/settings/SettingsProfile";
 import SettingsWorkspace from "../screens/settings/SettingsWorkspace";
+import WorkspaceStaff from "../screens/workspace/WorkspaceStaff";
+import WorkspaceSettings from "../screens/workspace/WorkspaceSettings";
 import DevMenu from "../screens/dev/DevMenu";
 import Invite from "../screens/auth/Invite";
 import EventShellNavigator from "./EventShellNavigator";
@@ -36,6 +38,8 @@ export default function MainNavigator() {
       <Stack.Screen name="workspaceSelector" component={WorkspaceSelector} />
       <Stack.Screen name="eventSelector" component={EventSelector} />
       <Stack.Screen name="crewEventSelector" component={CrewEventSelector} />
+      <Stack.Screen name="workspaceStaff" component={WorkspaceStaff} />
+      <Stack.Screen name="workspaceSettings" component={WorkspaceSettings} />
       <Stack.Screen name="settings" component={Settings} />
       <Stack.Screen name="settingsProfile" component={SettingsProfile} />
       <Stack.Screen name="settingsAccount" component={SettingsAccount} />

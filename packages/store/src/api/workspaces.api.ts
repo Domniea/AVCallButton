@@ -5,6 +5,12 @@ export type WorkspaceSummary = {
   workspaceId: string;
   name: string;
   type: string;
+  /**
+   * Membership seat on this workspace.
+   * INTERNAL = org/home member (workspace dash). EXTERNAL = event-queued.
+   * Omitted on older API responses — treat as INTERNAL.
+   */
+  membershipType?: "INTERNAL" | "EXTERNAL" | string;
   role: string | null;
   roleRank: number;
   roleName: string;

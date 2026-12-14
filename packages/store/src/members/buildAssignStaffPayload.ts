@@ -28,11 +28,21 @@ export function buildAssignStaffPayload(
   };
 
   if (lookup.status === "not_found") {
+    // External invite: workspace role + event rank are the same level.
     const rank = data.workspaceRoleRank;
     if (rank == null || rank <= 0) {
       return { payload: null, error: "Select a workspace role." };
     }
     payload.workspaceRoleRank = rank;
+    payload.eventRank = rank;
+  } else if (lookup.status === "found") {
+    // Existing member / pending invite — do not send workspaceRoleRank.
+    if (data.eventRank > lookup.result.workspaceRoleRank) {
+      return {
+        payload: null,
+        error: "Event rank cannot exceed their workspace role.",
+      };
+    }
   }
 
   return { payload, error: null };

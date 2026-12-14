@@ -6,7 +6,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 
 import type { AppDispatch, RootState } from "@av/store";
-import { fetchEventsThunk, fetchWorkspacesThunk } from "@av/store";
+import {
+  canAccessWorkspaceDash,
+  fetchEventsThunk,
+  fetchWorkspacesThunk,
+} from "@av/store";
 import { logoutThunk } from "@av/store/src/auth";
 
 import { BaseButton } from "../../../components/BaseButton";
@@ -27,7 +31,6 @@ import {
   type LastSession,
 } from "../../lib/lastSession";
 import type { MainStackParamList } from "../../navigation/types";
-import { canManageOrgWorkspace } from "../../lib/workspaceAdmin";
 import { workspaceDisplayName } from "../../lib/workspaceDisplayName";
 import { navigateToWorkspaceSelector } from "../../navigation/navigateToWorkspaceSelector";
 
@@ -161,11 +164,15 @@ export default function Settings() {
             onPress={() => navigation.navigate("settingsEvent")}
           />
         ) : null}
-        {canManageOrgWorkspace(activeWorkspace) ? (
+        {activeWorkspace && canAccessWorkspaceDash(activeWorkspace) ? (
           <ListRow
-            title={`${workspaceDisplayName(activeWorkspace)} · settings`}
-            subtitle="Name, rank labels"
-            onPress={() => navigation.navigate("settingsWorkspace")}
+            title={`${workspaceDisplayName(activeWorkspace)} · workspace`}
+            subtitle="Overview, Staff, Settings"
+            onPress={() =>
+              navigation.navigate("eventSelector", {
+                workspaceId: activeWorkspace.workspaceId,
+              })
+            }
           />
         ) : null}
         <ListRow

@@ -37,12 +37,16 @@ export function StaffRow({
   subtitle,
   badge,
   onChangeRole,
+  onResendInvite,
+  onRemoveInvite,
 }: {
   label: string;
   email?: string | null;
   subtitle?: string;
   badge: string;
   onChangeRole?: () => void;
+  onResendInvite?: () => void;
+  onRemoveInvite?: () => void;
 }) {
   const rowBorder = useColorModeValue("cardBorder", "cardBorderDark");
   const surface = useColorModeValue("surface", "surfaceDark");
@@ -101,7 +105,7 @@ export function StaffRow({
         </HStack>
         <HStack space={1} alignItems="center">
           <BasePill label={badge} variant="outline" />
-          {onChangeRole || email ? (
+          {onChangeRole || onResendInvite || onRemoveInvite || email ? (
             <IconMoreButton
               accessibilityLabel={`Actions for ${label}`}
               onPress={() => setMenuOpen(true)}
@@ -122,6 +126,24 @@ export function StaffRow({
                   key: "change-role",
                   label: "Change role",
                   onPress: onChangeRole,
+                },
+              ]
+            : []),
+          ...(onResendInvite
+            ? [
+                {
+                  key: "resend",
+                  label: "Resend invite",
+                  onPress: onResendInvite,
+                },
+              ]
+            : []),
+          ...(onRemoveInvite
+            ? [
+                {
+                  key: "remove",
+                  label: "Remove invite",
+                  onPress: onRemoveInvite,
                 },
               ]
             : []),

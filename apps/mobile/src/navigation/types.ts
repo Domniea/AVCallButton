@@ -45,9 +45,12 @@ export type MainTabParamList = {
 
 export type MainStackParamList = {
   workspaceSelector: undefined;
+  /** Workspace overview (events). INTERNAL members also get Staff/Settings tools. */
   eventSelector: { workspaceId: string };
   crewEventSelector: { workspaceId: string };
-  /** Settings hub (pre-event + via event drawer). */
+  workspaceStaff: { workspaceId: string };
+  workspaceSettings: { workspaceId: string };
+  /** Account settings hub (pre-event + via event drawer). */
   settings: undefined;
   settingsProfile: undefined;
   settingsAccount: undefined;
@@ -55,6 +58,7 @@ export type MainStackParamList = {
   settingsNotifications: undefined;
   settingsDevices: undefined;
   settingsEvent: undefined;
+  /** @deprecated Prefer workspaceSettings — kept for old links. */
   settingsWorkspace: undefined;
   settingsAbout: undefined;
   /** Developer tools (from Settings). */

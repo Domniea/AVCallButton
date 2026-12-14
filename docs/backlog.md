@@ -83,6 +83,7 @@ Priority: **P0** = next up · **P1** = soon · **P2** = later · **P3** = park
 - [x] Need backup still pages muted leads  
 - [x] Zone/room-only crew → unchanged; snooze control only for lead+  
 - [x] Mobile Alerts tab snooze (header + bottom sheet)  
+- [x] Web Alerts page snooze (header + modal)  
 
 **Shape:** `GET|PUT /me/events/{eventId}/alert-push-prefs`
 
@@ -178,7 +179,7 @@ After role chooser: attendee path gets categories (AV / lights / furniture / tem
 ## Status
 
 - [x] Public QR role chooser (Speaker/staff vs Attendee) → stores `requesterType`  
-- [x] P0 Lead alert push mute (timed snooze on Alerts tab)  
+- [x] P0 Lead alert push mute (timed snooze on Alerts — mobile + web)  
 - [x] P0 Claim + Need backup (API + mobile Alerts/room detail; Claim when coverage≥2)  
 - [x] Chat inbox cleanup — Event / Zones▾ / DMs▾ (mobile + web)  
 - [x] Swipe to hide DMs (per-user; history kept; resurfaces on new message / reopen)  

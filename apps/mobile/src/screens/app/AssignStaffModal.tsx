@@ -14,8 +14,14 @@ import type { z } from "zod";
 import { useAppForm } from "@av/forms/src/useAppForm";
 import { RHFInput } from "@av/forms/src/controllers/RHFInput";
 import { assignStaffSchema } from "@av/forms/src/schemas/roster/assignStaffSchema";
-import type { AppDispatch, AssignStaffData, RootState } from "@av/store";
-import { assignStaffThunk, fetchRosterThunk } from "@av/store";
+import type { AppDispatch, RootState } from "@av/store";
+import {
+  assignStaffThunk,
+  buildAssignStaffPayload,
+  fetchRosterThunk,
+  fetchWorkspaceRolesThunk,
+  useMemberEmailLookup,
+} from "@av/store";
 import { roleRank } from "@av/store/src/permissions";
 
 import { BaseInput } from "../../../components/BaseInput";
@@ -28,13 +34,39 @@ type AssignStaffModalProps = {
   workspaceId: string;
   eventId: string;
   onClose: () => void;
+  onAssigned?: (message: string) => void;
 };
+
+function lookupStatusMessage(
+  lookup: ReturnType<typeof useMemberEmailLookup>["lookup"],
+): string | null {
+  if (lookup.status === "loading") return "Checking workspace…";
+  if (lookup.status === "error") return lookup.message;
+  if (lookup.status === "found") {
+    const role =
+      lookup.result.workspaceRoleName ||
+      lookup.result.workspaceRole ||
+      "member";
+    if (lookup.result.kind === "pending_invite") {
+      return `Pending workspace invite as ${role}. Pick their event rank (cannot exceed that workspace role).`;
+    }
+    if (lookup.result.membershipStatus === "INACTIVE") {
+      return `Inactive ${role} in this workspace. They’ll be reactivated — pick event rank only.`;
+    }
+    return `Already a workspace ${role}. Pick event rank only (cannot exceed workspace role).`;
+  }
+  if (lookup.status === "not_found") {
+    return "New to this workspace — pick an invite level. That sets both workspace role and event rank.";
+  }
+  return null;
+}
 
 export default function AssignStaffModal({
   isOpen,
   workspaceId,
   eventId,
   onClose,
+  onAssigned,
 }: AssignStaffModalProps) {
   const dispatch = useDispatch<AppDispatch>();
   const textColor = useColorModeValue("text", "textDark");
@@ -68,11 +100,52 @@ export default function AssignStaffModal({
     formState: { isSubmitting },
   } = form;
 
+  const email = watch("email");
   const eventRank = watch("eventRank");
   const workspaceRoleRank = watch("workspaceRoleRank") ?? roleRank.crew;
+  const { lookup, resetLookup } = useMemberEmailLookup(
+    workspaceId,
+    email ?? "",
+    isOpen,
+  );
+
+  const isExternalInvite = lookup.status === "not_found";
+  const isExisting = lookup.status === "found";
+  const maxEventRank = isExisting
+    ? lookup.result.workspaceRoleRank
+    : roleRank.manager;
+
+  const eventRankOptions = React.useMemo(
+    () => assignableRanks.filter((o) => o.rank <= maxEventRank),
+    [assignableRanks, maxEventRank],
+  );
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    if (!workspaceRoles?.length) {
+      void dispatch(fetchWorkspaceRolesThunk({ workspaceId }));
+    }
+  }, [dispatch, isOpen, workspaceId, workspaceRoles?.length]);
+
+  // Existing member: keep event rank under their workspace ceiling.
+  React.useEffect(() => {
+    if (!isExisting) return;
+    const current = Number(eventRank) || roleRank.crew;
+    if (current > maxEventRank) {
+      setValue("eventRank", maxEventRank, { shouldValidate: true });
+    }
+  }, [eventRank, isExisting, maxEventRank, setValue]);
+
+  // External: event rank always matches workspace invite level.
+  React.useEffect(() => {
+    if (!isExternalInvite) return;
+    const rank = Number(workspaceRoleRank) || roleRank.crew;
+    setValue("eventRank", rank, { shouldValidate: true });
+  }, [isExternalInvite, setValue, workspaceRoleRank]);
 
   const handleClose = () => {
     setSubmitError(null);
+    resetLookup();
     reset({
       email: "",
       eventRank: roleRank.crew,
@@ -83,15 +156,25 @@ export default function AssignStaffModal({
 
   const onSubmit = async (data: z.infer<typeof assignStaffSchema>) => {
     setSubmitError(null);
-    const payload: AssignStaffData = {
-      email: data.email,
-      eventRank: data.eventRank,
-      workspaceRoleRank: data.workspaceRoleRank ?? data.eventRank,
-    };
+    const { payload, error } = buildAssignStaffPayload(
+      {
+        email: data.email,
+        eventRank: data.eventRank,
+        workspaceRoleRank: data.workspaceRoleRank,
+      },
+      lookup,
+    );
+    if (!payload) {
+      setSubmitError(error);
+      return;
+    }
 
     try {
-      await dispatch(assignStaffThunk({ eventId, data: payload })).unwrap();
+      const result = await dispatch(
+        assignStaffThunk({ eventId, data: payload }),
+      ).unwrap();
       await dispatch(fetchRosterThunk(eventId)).unwrap();
+      onAssigned?.(result.message);
       handleClose();
     } catch (err) {
       setSubmitError(
@@ -99,6 +182,12 @@ export default function AssignStaffModal({
       );
     }
   };
+
+  const statusMessage = lookupStatusMessage(lookup);
+  const lookupBlocking =
+    lookup.status === "idle" ||
+    lookup.status === "loading" ||
+    lookup.status === "error";
 
   return (
     <RNModal
@@ -146,31 +235,41 @@ export default function AssignStaffModal({
                   keyboardType: "email-address",
                 }}
               />
-              <RankOptionPicker
-                label="Workspace role"
-                value={Number(workspaceRoleRank) || roleRank.crew}
-                hint="Org membership for this person (not Owner — only you keep that)."
-                options={assignableRanks}
-                onChange={(rank) => {
-                  setValue("workspaceRoleRank", rank, { shouldValidate: true });
-                  // Keep event rank from exceeding workspace tier.
-                  const currentEvent = Number(eventRank) || roleRank.crew;
-                  if (currentEvent > rank) {
+
+              {statusMessage ? (
+                <Text
+                  fontSize="sm"
+                  color={lookup.status === "error" ? "red.500" : muted}
+                >
+                  {statusMessage}
+                </Text>
+              ) : null}
+
+              {isExternalInvite ? (
+                <RankOptionPicker
+                  label="Invite level"
+                  value={Number(workspaceRoleRank) || roleRank.crew}
+                  hint="Sets workspace role and event rank to the same level."
+                  options={assignableRanks}
+                  onChange={(rank) => {
+                    setValue("workspaceRoleRank", rank, { shouldValidate: true });
                     setValue("eventRank", rank, { shouldValidate: true });
+                  }}
+                />
+              ) : null}
+
+              {isExisting ? (
+                <RankOptionPicker
+                  label="Event rank"
+                  value={Number(eventRank) || roleRank.crew}
+                  hint="Powers on this event only. Cannot exceed their workspace role."
+                  options={eventRankOptions}
+                  onChange={(rank) =>
+                    setValue("eventRank", rank, { shouldValidate: true })
                   }
-                }}
-              />
-              <RankOptionPicker
-                label="Event rank"
-                value={Number(eventRank) || roleRank.crew}
-                hint="Powers on this event only. Cannot exceed workspace role."
-                options={assignableRanks.filter(
-                  (o) => o.rank <= (Number(workspaceRoleRank) || roleRank.crew),
-                )}
-                onChange={(rank) =>
-                  setValue("eventRank", rank, { shouldValidate: true })
-                }
-              />
+                />
+              ) : null}
+
               {submitError ? (
                 <Text fontSize="sm" color="red.500">
                   {submitError}
@@ -189,6 +288,7 @@ export default function AssignStaffModal({
                 title={isSubmitting ? "Assigning…" : "Assign"}
                 variety="primary"
                 btnWidth="auto"
+                isDisabled={isSubmitting || lookupBlocking}
                 onPress={handleSubmit(onSubmit)}
               />
             </HStack>

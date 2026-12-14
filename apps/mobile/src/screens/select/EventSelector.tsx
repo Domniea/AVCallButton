@@ -7,6 +7,7 @@ import type { RouteProp } from "@react-navigation/native";
 
 import type { AppDispatch, RootState } from "@av/store";
 import {
+  canAccessWorkspaceDash,
   fetchWorkspacesThunk,
   fetchEventsThunk,
   setActiveWorkspace,
@@ -134,6 +135,7 @@ export default function EventSelector() {
   const canCreateShow = workspace
     ? canAccessAdminDash(workspace.roleRank)
     : false;
+  const showWorkspaceDash = canAccessWorkspaceDash(workspace);
 
   return (
     <>
@@ -143,7 +145,7 @@ export default function EventSelector() {
         onClose={() => setIsCreateEventOpen(false)}
       />
       <ScreenLayout
-        title="Events"
+        title={showWorkspaceDash ? "Overview" : "Events"}
         subtitle={workspace ? workspaceDisplayName(workspace) : undefined}
         showMenu={false}
         maxW="720"
@@ -151,6 +153,9 @@ export default function EventSelector() {
         {workspace ? (
           <HStack space={2} flexWrap="wrap" alignItems="center">
             <BasePill label={workspace.type} />
+            {workspace.membershipType === "EXTERNAL" ? (
+              <BasePill label="Event seat" variant="warning" />
+            ) : null}
             {workspace.role != null ? (
               <BasePill label={workspace.role} variant="primary" />
             ) : (
@@ -161,6 +166,46 @@ export default function EventSelector() {
               {workspace.eventCount === 1 ? "" : "s"}
             </Text>
           </HStack>
+        ) : null}
+
+        {showWorkspaceDash ? (
+          <VStack space={2} alignItems="stretch">
+            <Text fontSize="sm" color={muted}>
+              Workspace tools
+            </Text>
+            <HStack space={2} flexWrap="wrap">
+              <BaseButton
+                title="Staff"
+                variety="secondary"
+                btnWidth="auto"
+                onPress={() =>
+                  navigation.navigate("workspaceStaff", { workspaceId })
+                }
+              />
+              <BaseButton
+                title="Settings"
+                variety="secondary"
+                btnWidth="auto"
+                onPress={() =>
+                  navigation.navigate("workspaceSettings", { workspaceId })
+                }
+              />
+              <BaseButton
+                title="Messaging"
+                variety="tertiary"
+                btnWidth="auto"
+                isDisabled
+                onPress={() => undefined}
+              />
+              <BaseButton
+                title="Files"
+                variety="tertiary"
+                btnWidth="auto"
+                isDisabled
+                onPress={() => undefined}
+              />
+            </HStack>
+          </VStack>
         ) : null}
 
         <BaseCard variant="outline">

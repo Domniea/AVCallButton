@@ -110,7 +110,7 @@ export function EventAppShell({
     },
     {
       key: "settings",
-      label: "Settings",
+      label: "Account",
       href: "/account",
       icon: LuSettings,
     },

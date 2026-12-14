@@ -3,13 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
-import { Badge, Text, VStack } from "@chakra-ui/react";
+import { Badge, HStack, Text, VStack } from "@chakra-ui/react";
 
 import type { AppDispatch, RootState } from "@av/store";
 import type { RosterAssignment, RosterPendingInvite } from "@av/store";
-import { fetchRosterThunk, personLabel } from "@av/store";
+import {
+  deletePendingInviteThunk,
+  fetchRosterThunk,
+  personLabel,
+  resendPendingInviteThunk,
+} from "@av/store";
 
 import AssignStaffModal from "../modals/AssignStaffModal";
+import BulkAssignStaffModal from "../modals/BulkAssignStaffModal";
 import { AdminListRow } from "@/components/reusable/AdminListRow";
 import { BaseButton } from "@/components/reusable/BaseButton";
 import { EventContent } from "@/components/event/EventContent";
@@ -30,7 +36,53 @@ export default function StaffPage() {
   const eventId = params.eventId as string;
   const dispatch = useDispatch<AppDispatch>();
   const [assignOpen, setAssignOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [pendingActionId, setPendingActionId] = useState<string | null>(null);
+  const [pendingActionError, setPendingActionError] = useState<string | null>(
+    null,
+  );
+  const [pendingActionNotice, setPendingActionNotice] = useState<string | null>(
+    null,
+  );
   const autoRetriedRef = useRef(false);
+
+  const runPendingAction = async (
+    row: RosterPendingInvite,
+    action: "resend" | "remove",
+  ) => {
+    setPendingActionError(null);
+    setPendingActionNotice(null);
+    setPendingActionId(row.id);
+    try {
+      if (action === "resend") {
+        await dispatch(
+          resendPendingInviteThunk({
+            eventId,
+            eventInviteId: row.id,
+          }),
+        ).unwrap();
+        setPendingActionNotice(`Invite resent to ${row.email ?? "them"}.`);
+      } else {
+        await dispatch(
+          deletePendingInviteThunk({
+            eventId,
+            eventInviteId: row.id,
+          }),
+        ).unwrap();
+        setPendingActionNotice("Pending invite removed.");
+      }
+    } catch (err) {
+      setPendingActionError(
+        typeof err === "string"
+          ? err
+          : action === "resend"
+            ? "Could not resend invite."
+            : "Could not remove invite.",
+      );
+    } finally {
+      setPendingActionId(null);
+    }
+  };
 
   const authStatus = useSelector((state: RootState) => state.auth.status);
   const authUser = useSelector((state: RootState) => state.auth.user);
@@ -82,17 +134,37 @@ export default function StaffPage() {
       <AssignStaffModal
         isOpen={assignOpen}
         onClose={() => setAssignOpen(false)}
+        onAssigned={(message) => {
+          setPendingActionError(null);
+          setPendingActionNotice(message);
+        }}
+      />
+      <BulkAssignStaffModal
+        isOpen={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        onDone={(summary) => {
+          setPendingActionError(null);
+          setPendingActionNotice(summary);
+        }}
       />
 
       <EventContent
         title="Staff"
         subtitle={event?.name}
         headerRight={
-          <BaseButton
-            title="Assign staff"
-            btnWidth="auto"
-            onClick={() => setAssignOpen(true)}
-          />
+          <HStack gap={2}>
+            <BaseButton
+              title="Bulk invite"
+              variety="secondary"
+              btnWidth="auto"
+              onClick={() => setBulkOpen(true)}
+            />
+            <BaseButton
+              title="Assign staff"
+              btnWidth="auto"
+              onClick={() => setAssignOpen(true)}
+            />
+          </HStack>
         }
       >
         {rosterFetchStatus === "loading" ? (
@@ -113,6 +185,17 @@ export default function StaffPage() {
               onClick={() => void dispatch(fetchRosterThunk(eventId))}
             />
           </VStack>
+        ) : null}
+
+        {pendingActionError ? (
+          <Text fontSize="sm" color="red.500">
+            {pendingActionError}
+          </Text>
+        ) : null}
+        {pendingActionNotice ? (
+          <Text fontSize="sm" color="gray.500">
+            {pendingActionNotice}
+          </Text>
         ) : null}
 
         {rosterMatchesEvent &&
@@ -148,23 +231,44 @@ export default function StaffPage() {
         {rosterMatchesEvent && pendingInvites.length > 0 ? (
           <VStack align="stretch" gap={2}>
             <SectionLabel>Pending invites</SectionLabel>
-            {pendingInvites.map((p) => (
-              <AdminListRow
-                key={p.id}
-                title={personLabel({
-                  displayName: p.displayName,
-                  email: p.email,
-                  fallback: "Pending invite",
-                })}
-                subtitle={pendingSubtitle(p)}
-                compact
-                rightElement={
-                  <Badge size="sm" variant="outline">
-                    Pending
-                  </Badge>
-                }
-              />
-            ))}
+            {pendingInvites.map((p) => {
+              const busy = pendingActionId === p.id;
+              return (
+                <AdminListRow
+                  key={p.id}
+                  title={personLabel({
+                    displayName: p.displayName,
+                    email: p.email,
+                    fallback: "Pending invite",
+                  })}
+                  subtitle={busy ? "Working…" : pendingSubtitle(p)}
+                  compact
+                  rightElement={
+                    <HStack gap={2} align="center">
+                      <Badge size="sm" variant="outline">
+                        Pending
+                      </Badge>
+                      {p.inviteId ? (
+                        <BaseButton
+                          variety="tertiary"
+                          title="Resend"
+                          btnWidth="auto"
+                          disabled={pendingActionId != null}
+                          onClick={() => void runPendingAction(p, "resend")}
+                        />
+                      ) : null}
+                      <BaseButton
+                        variety="tertiary"
+                        title="Remove"
+                        btnWidth="auto"
+                        disabled={pendingActionId != null}
+                        onClick={() => void runPendingAction(p, "remove")}
+                      />
+                    </HStack>
+                  }
+                />
+              );
+            })}
           </VStack>
         ) : null}
       </EventContent>

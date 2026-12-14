@@ -2,18 +2,17 @@ import type { Invite, WorkspaceRole } from "@prisma/client";
 
 import { workspaceRoleFields } from "./role";
 
-/** Workspace invite row for list + create responses. */
+/** Workspace invite row for list + create responses (token stays server-side). */
 export function inviteToApi(invite: Invite, workspaceRole: WorkspaceRole) {
   return {
     id: invite.id,
     email: invite.email,
     status: invite.status,
-    token: invite.token,
-    expiresAt: invite.expiresAt,
+    expiresAt: invite.expiresAt.toISOString(),
     workspaceId: invite.workspaceId,
     workspaceRoleId: invite.workspaceRoleId,
     invitedBy: invite.invitedBy,
-    createdAt: invite.createdAt,
+    createdAt: invite.createdAt.toISOString(),
     membershipType: invite.membershipType,
     ...workspaceRoleFields(workspaceRole),
   };

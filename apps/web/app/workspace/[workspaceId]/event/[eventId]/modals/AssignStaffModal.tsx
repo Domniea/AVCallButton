@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Box, HStack, Text, Textarea, VStack } from "@chakra-ui/react";
+import { HStack, Text, Textarea, VStack, chakra } from "@chakra-ui/react";
 import { useParams } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
 import { getIdToken } from "@av/auth-client";
@@ -87,9 +87,8 @@ function RankChips({
         {options.map((opt) => {
           const selected = value === opt.rank;
           return (
-            <Box
+            <chakra.button
               key={opt.rank}
-              as="button"
               type="button"
               px={3.5}
               py={1.5}
@@ -108,7 +107,7 @@ function RankChips({
               }}
             >
               {opt.label}
-            </Box>
+            </chakra.button>
           );
         })}
       </HStack>

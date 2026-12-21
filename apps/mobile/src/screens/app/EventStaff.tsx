@@ -216,9 +216,7 @@ export default function EventStaffScreen() {
       >
         <BaseCard variant="outline">
           <Text fontSize="sm" color={muted} mb={3}>
-            People on this event only. For ongoing org access, invite from
-            Organization → People.
-            {rosterCount ? ` · ${rosterCount}` : ""}
+            {rosterCount || "People on this event"}
           </Text>
 
           {rosterFetchStatus === "loading" && (
@@ -350,7 +348,7 @@ export default function EventStaffScreen() {
             hint={
               canChangeWorkspaceRole
                 ? "As owner you can demote an accidental Owner/Lead down to Crew."
-                : "Sets this person’s event rank (must stay at or below their workspace tier)."
+                : "Sets this person’s event rank. Workspace role is the usual default."
             }
             onChange={setDraftRank}
           />

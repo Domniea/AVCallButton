@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Badge, HStack, Text, Textarea, VStack } from "@chakra-ui/react";
+import { Badge, Box, HStack, Text, Textarea, VStack } from "@chakra-ui/react";
 import { useParams, useRouter } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
 import { getIdToken } from "@av/auth-client";
@@ -49,16 +49,29 @@ function RankChips({
 }) {
   return (
     <HStack gap={2} flexWrap="wrap">
-      {options.map((opt) => (
-        <BaseButton
-          key={opt.rank}
-          title={opt.label}
-          variety={value === opt.rank ? "primary" : "secondary"}
-          btnWidth="auto"
-          type="button"
-          onClick={() => onChange(opt.rank)}
-        />
-      ))}
+      {options.map((opt) => {
+        const selected = value === opt.rank;
+        return (
+          <Box
+            key={opt.rank}
+            as="button"
+            type="button"
+            px={3.5}
+            py={1.5}
+            borderRadius="full"
+            borderWidth="1px"
+            borderColor={selected ? "buttonPrimaryBg" : "cardBorder"}
+            bg={selected ? "buttonPrimaryBg" : "surface"}
+            color={selected ? "buttonPrimaryFg" : "text"}
+            fontSize="sm"
+            fontWeight="600"
+            cursor="pointer"
+            onClick={() => onChange(opt.rank)}
+          >
+            {opt.label}
+          </Box>
+        );
+      })}
     </HStack>
   );
 }
@@ -279,13 +292,7 @@ export default function WorkspaceStaffPage() {
         size="lg"
       >
         <BaseModal.Body>
-          <VStack align="stretch" gap={3}>
-            <Text fontSize="sm" color="gray.500">
-              Invites them as internal organization members — ongoing access to
-              org tools. One email or paste several (newlines, commas, or CSV).
-              Up to {BULK_STAFF_EMAIL_CAP}. To add someone only for one event,
-              use that event’s team instead.
-            </Text>
+          <VStack align="stretch" gap={4}>
             <VStack align="stretch" gap={1}>
               <Text fontSize="sm" fontWeight="600" color="text">
                 Email{invitePreview.emails.length > 1 ? "s" : ""}
@@ -293,11 +300,21 @@ export default function WorkspaceStaffPage() {
               <Textarea
                 value={inviteRaw}
                 onChange={(e) => setInviteRaw(e.target.value)}
-                placeholder={"teammate@example.com\nor paste a list…"}
+                placeholder="Email or paste a list"
                 minH="100px"
                 disabled={sendingInvite}
                 bg="surface"
+                color="inputFg"
                 borderColor="cardBorder"
+                borderWidth="1px"
+                borderRadius="lg"
+                px={4}
+                py={3}
+                _placeholder={{ color: "inputPlaceholder" }}
+                _focus={{
+                  borderColor: "inputFocusBorder",
+                  boxShadow: "inputShadow",
+                }}
               />
             </VStack>
             {inviteRaw.trim() ? (
@@ -314,7 +331,7 @@ export default function WorkspaceStaffPage() {
                   : ""}
               </Text>
             ) : null}
-            <VStack align="stretch" gap={1.5}>
+            <VStack align="stretch" gap={2}>
               <Text fontSize="sm" fontWeight="600" color="text">
                 Workspace role
               </Text>

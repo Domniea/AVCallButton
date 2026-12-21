@@ -33,10 +33,8 @@ export function navigateToEventHome(
   void setLastSession(workspaceId, eventId).catch((err) => {
     console.error("Failed to persist last session:", err);
   });
-  if (landing === "alerts") {
-    navigation.navigate("MainTabs", { screen: "alerts" });
-    return;
-  }
+  // Always seed Overview params. Crew landings then switch to Alerts;
+  // opening Overview later must still know which event is active.
   navigation.navigate("MainTabs", {
     screen: "dash",
     params: {
@@ -44,4 +42,10 @@ export function navigateToEventHome(
       params: { workspaceId, eventId },
     },
   });
+  if (landing === "alerts") {
+    navigation.navigate("MainTabs", {
+      screen: "alerts",
+      params: { screen: "alertsHome" },
+    });
+  }
 }

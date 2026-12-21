@@ -36,6 +36,7 @@ function EventPosterCard({
   const label =
     event.status === "CANCELLED" ? "Cancelled" : phaseLabel(phase);
 
+  // Placeholder band — later: Places photo URL when location is linked.
   const face = `linear-gradient(180deg, #1E3A5F 0%, #0F172A 72px, var(--chakra-colors-surface) 72px, var(--chakra-colors-surface) 100%)`;
 
   return (
@@ -164,7 +165,10 @@ function pickDefaultTab(args: {
   return "history";
 }
 
-/** Tabbed event posters — Live / Setup / History. */
+/**
+ * Events panel — one large card with phase tabs in the header,
+ * poster rail in the body.
+ */
 export function EventPhaseTabs({
   live,
   setup,
@@ -172,8 +176,7 @@ export function EventPhaseTabs({
   hrefForEvent,
 }: EventPhaseTabsProps) {
   const [tab, setTab] = useState<PhaseTab | null>(null);
-  const resolved =
-    tab ?? pickDefaultTab({ live, setup, history });
+  const resolved = tab ?? pickDefaultTab({ live, setup, history });
 
   const byTab: Record<PhaseTab, EventSummary[]> = {
     live,
@@ -190,70 +193,111 @@ export function EventPhaseTabs({
   const events = byTab[resolved];
 
   return (
-    <VStack align="stretch" gap={4}>
-      <HStack
-        gap={1}
-        p={1}
-        borderRadius="xl"
-        bg="blackAlpha.400"
-        w="fit-content"
-        maxW="100%"
-        flexWrap="wrap"
+    <Box
+      borderRadius="2xl"
+      bg="surface"
+      outline="1px solid var(--chakra-colors-cardBorder)"
+      overflow="hidden"
+    >
+      {/* Header: title + tabs */}
+      <Box
+        px={{ base: 4, md: 5 }}
+        pt={4}
+        pb={0}
+        borderBottomWidth="1px"
+        borderColor="cardBorder"
       >
-        {TABS.map((t) => {
-          const selected = t.key === resolved;
-          return (
-            <Box
-              key={t.key}
-              as="button"
-              onClick={() => setTab(t.key)}
-              px={3.5}
-              py={2}
-              borderRadius="lg"
-              cursor="pointer"
-              border="none"
-              bg={selected ? "surface" : "transparent"}
-              color={selected ? "text" : "gray.400"}
+        <HStack
+          justify="space-between"
+          align={{ base: "stretch", sm: "flex-end" }}
+          gap={4}
+          flexWrap="wrap"
+        >
+          <VStack align="start" gap={0.5} pb={3}>
+            <Text
               fontSize="sm"
               fontWeight="700"
-              letterSpacing="-0.01em"
-              transition="background 0.12s ease, color 0.12s ease"
-              _hover={{ color: "text" }}
+              letterSpacing="0.04em"
+              textTransform="uppercase"
+              color="gray.400"
             >
-              {t.label}
-              <Text
-                as="span"
-                color={selected ? "gray.400" : "gray.500"}
-                ml={1.5}
-              >
-                {counts[t.key]}
+              Events
+            </Text>
+            <Text fontSize="lg" fontWeight="700" color="text" letterSpacing="-0.02em">
+              {active.label}
+              <Text as="span" color="gray.400" fontWeight="600" ml={2}>
+                {counts[resolved]}
               </Text>
-            </Box>
-          );
-        })}
-      </HStack>
+            </Text>
+          </VStack>
 
-      {events.length === 0 ? (
-        <Box
-          borderRadius="xl"
-          px={4}
-          py={8}
-          outline="1px dashed var(--chakra-colors-cardBorder)"
-        >
-          <Text fontSize="sm" color="gray.500">
-            {active.empty}
-          </Text>
-        </Box>
-      ) : (
-        // Outer padding so hover shadows aren’t clipped by the page scrollport.
-        <Box mx={{ base: -1, md: -3 }} px={{ base: 1, md: 3 }} py={4}>
+          <HStack gap={0} align="flex-end">
+            {TABS.map((t) => {
+              const selected = t.key === resolved;
+              return (
+                <Box
+                  key={t.key}
+                  as="button"
+                  onClick={() => setTab(t.key)}
+                  px={4}
+                  py={3}
+                  cursor="pointer"
+                  border="none"
+                  bg="transparent"
+                  color={selected ? "text" : "gray.400"}
+                  fontSize="sm"
+                  fontWeight="700"
+                  position="relative"
+                  transition="color 0.12s ease"
+                  _hover={{ color: "text" }}
+                  _after={{
+                    content: '""',
+                    position: "absolute",
+                    left: 3,
+                    right: 3,
+                    bottom: 0,
+                    h: "2px",
+                    borderRadius: "full",
+                    bg: selected ? "blue.400" : "transparent",
+                  }}
+                >
+                  {t.label}
+                  <Text
+                    as="span"
+                    color={selected ? "gray.400" : "gray.500"}
+                    ml={1.5}
+                    fontWeight="600"
+                  >
+                    {counts[t.key]}
+                  </Text>
+                </Box>
+              );
+            })}
+          </HStack>
+        </HStack>
+      </Box>
+
+      {/* Body: rail */}
+      <Box px={{ base: 3, md: 4 }} py={5}>
+        {events.length === 0 ? (
+          <Box
+            borderRadius="xl"
+            px={4}
+            py={10}
+            outline="1px dashed var(--chakra-colors-cardBorder)"
+          >
+            <Text fontSize="sm" color="gray.500">
+              {active.empty}
+            </Text>
+          </Box>
+        ) : (
           <Box
             display="flex"
             gap={3}
             overflowX="auto"
             overflowY="visible"
             px={1}
-            py={2}
+            py={3}
             css={{
               scrollbarWidth: "none",
               msOverflowStyle: "none",
@@ -268,8 +312,8 @@ export function EventPhaseTabs({
               />
             ))}
           </Box>
-        </Box>
-      )}
-    </VStack>
+        )}
+      </Box>
+    </Box>
   );
 }

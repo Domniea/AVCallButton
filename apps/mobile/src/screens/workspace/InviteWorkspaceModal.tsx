@@ -239,18 +239,13 @@ export default function InviteWorkspaceModal({
                 style={styles.scroll}
               >
                 <VStack space={4} alignItems="stretch">
-                  <Text fontSize="sm" color={muted}>
-                    Internal org access. Paste multiple emails if needed (up
-                    to {BULK_STAFF_EMAIL_CAP}).
-                  </Text>
-
                   <BaseInput
                     label={preview.emails.length > 1 ? "Emails" : "Email"}
                     value={inviteRaw}
                     onChangeText={setInviteRaw}
                     autoCapitalize="none"
                     keyboardType="email-address"
-                    placeholder="email@company.com"
+                    placeholder="Email or paste a list"
                     multiline
                     numberOfLines={4}
                     editable={!sending}

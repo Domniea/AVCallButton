@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { HStack, Text, Textarea, VStack } from "@chakra-ui/react";
+import { Box, HStack, Text, Textarea, VStack } from "@chakra-ui/react";
 import { useParams } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
 import { getIdToken } from "@av/auth-client";
@@ -45,15 +45,15 @@ function lookupStatusMessage(
       lookup.result.workspaceRole ||
       "member";
     if (lookup.result.kind === "pending_invite") {
-      return `Pending workspace invite as ${role}. Pick their event rank (cannot exceed that workspace role).`;
+      return `Pending invite as ${role}.`;
     }
     if (lookup.result.membershipStatus === "INACTIVE") {
-      return `Inactive ${role} in this workspace. They’ll be reactivated — pick event rank only.`;
+      return `Inactive ${role}. They’ll be reactivated.`;
     }
-    return `Already a workspace ${role}. Pick event rank only (cannot exceed workspace role).`;
+    return `Already a workspace ${role}.`;
   }
   if (lookup.status === "not_found") {
-    return "New here — they’ll get an external event seat. Level sets workspace role and event rank the same. For internal org membership, invite from Organization → People.";
+    return "New to this workspace.";
   }
   return null;
 }
@@ -84,17 +84,33 @@ function RankChips({
         </Text>
       ) : null}
       <HStack gap={2} flexWrap="wrap">
-        {options.map((opt) => (
-          <BaseButton
-            key={opt.rank}
-            title={opt.label}
-            variety={value === opt.rank ? "primary" : "secondary"}
-            btnWidth="auto"
-            type="button"
-            disabled={disabled}
-            onClick={() => onChange(opt.rank)}
-          />
-        ))}
+        {options.map((opt) => {
+          const selected = value === opt.rank;
+          return (
+            <Box
+              key={opt.rank}
+              as="button"
+              type="button"
+              px={3.5}
+              py={1.5}
+              borderRadius="full"
+              borderWidth="1px"
+              borderColor={selected ? "buttonPrimaryBg" : "cardBorder"}
+              bg={selected ? "buttonPrimaryBg" : "surface"}
+              color={selected ? "buttonPrimaryFg" : "text"}
+              fontSize="sm"
+              fontWeight="600"
+              opacity={disabled ? 0.6 : 1}
+              cursor={disabled ? "not-allowed" : "pointer"}
+              disabled={disabled}
+              onClick={() => {
+                if (!disabled) onChange(opt.rank);
+              }}
+            >
+              {opt.label}
+            </Box>
+          );
+        })}
       </HStack>
     </VStack>
   );
@@ -162,14 +178,24 @@ export default function AssignStaffModal({
 
   const isExternalInvite = !isMulti && lookup.status === "not_found";
   const isExisting = !isMulti && lookup.status === "found";
-  const maxEventRank = isExisting
-    ? lookup.result.workspaceRoleRank
-    : roleRank.manager;
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const eventRankOptions = useMemo(
-    () => assignableRanks.filter((o) => o.rank <= maxEventRank),
-    [assignableRanks, maxEventRank],
-  );
+  const eventRankOptions = assignableRanks;
+  const existingWorkspaceRank = isExisting
+    ? lookup.result.workspaceRoleRank
+    : null;
+  const existingWorkspaceRole =
+    isExisting
+      ? lookup.result.workspaceRoleName ||
+        lookup.result.workspaceRole ||
+        "member"
+      : null;
+  const selectedEventRole =
+    eventRankOptions.find((o) => o.rank === eventRank)?.label ?? "this role";
+  const needsRoleConfirm =
+    isExisting &&
+    existingWorkspaceRank != null &&
+    eventRank > existingWorkspaceRank;
 
   useEffect(() => {
     if (!isOpen || !workspaceId) return;
@@ -179,9 +205,9 @@ export default function AssignStaffModal({
   }, [dispatch, isOpen, workspaceId, workspaceRoles?.length]);
 
   useEffect(() => {
-    if (!isExisting) return;
-    if (eventRank > maxEventRank) setEventRank(maxEventRank);
-  }, [eventRank, isExisting, maxEventRank]);
+    if (lookup.status !== "found") return;
+    setEventRank(lookup.result.workspaceRoleRank);
+  }, [lookup]);
 
   useEffect(() => {
     if (!isExternalInvite) return;
@@ -196,6 +222,7 @@ export default function AssignStaffModal({
     setResults(null);
     setSubmitError(null);
     setBusy(false);
+    setConfirmOpen(false);
     resetLookup();
     onClose();
   };
@@ -280,6 +307,11 @@ export default function AssignStaffModal({
       await onSubmitMulti();
       return;
     }
+    if (needsRoleConfirm && !confirmOpen) {
+      setConfirmOpen(true);
+      return;
+    }
+    setConfirmOpen(false);
     await onSubmitSingle();
   };
 
@@ -304,6 +336,7 @@ export default function AssignStaffModal({
       : "Add to event";
 
   return (
+    <>
     <BaseModal
       isOpen={isOpen}
       onClose={handleClose}
@@ -313,13 +346,6 @@ export default function AssignStaffModal({
     >
       <BaseModal.Body>
         <VStack align="stretch" gap={4}>
-          <Text fontSize="sm" color="gray.500">
-            One email or paste several (newlines, commas, or CSV). New people
-            get an external seat (not full org access). For internal org
-            membership, invite from Organization → People. Up to{" "}
-            {BULK_STAFF_EMAIL_CAP} per batch.
-          </Text>
-
           <VStack align="stretch" gap={1}>
             <Text fontSize="sm" fontWeight="600" color="text">
               Email{isMulti ? "s" : ""}
@@ -327,11 +353,21 @@ export default function AssignStaffModal({
             <Textarea
               value={raw}
               onChange={(e) => setRaw(e.target.value)}
-              placeholder={"technician@example.com\nor paste a list…"}
+              placeholder="Email or paste a list"
               minH={isMulti ? "140px" : "88px"}
               disabled={busy || Boolean(results)}
               bg="surface"
+              color="inputFg"
               borderColor="cardBorder"
+              borderWidth="1px"
+              borderRadius="lg"
+              px={4}
+              py={3}
+              _placeholder={{ color: "inputPlaceholder" }}
+              _focus={{
+                borderColor: "inputFocusBorder",
+                boxShadow: "inputShadow",
+              }}
             />
           </VStack>
 
@@ -359,12 +395,7 @@ export default function AssignStaffModal({
 
           {isMulti || isExternalInvite ? (
             <RankChips
-              label="Level"
-              hint={
-                isMulti
-                  ? "External invites: workspace role and event rank match. Existing members: event rank only (auto-capped)."
-                  : "External seat: workspace role and event rank match."
-              }
+              label={isMulti ? "Role" : "Workspace role"}
               value={workspaceRoleRank}
               options={assignableRanks}
               disabled={busy || Boolean(results)}
@@ -377,8 +408,7 @@ export default function AssignStaffModal({
 
           {isExisting ? (
             <RankChips
-              label="Event rank"
-              hint="Powers on this event only. Cannot exceed their workspace role."
+              label="Event role"
               value={eventRank}
               options={eventRankOptions}
               disabled={busy || Boolean(results)}
@@ -443,5 +473,45 @@ export default function AssignStaffModal({
         ) : null}
       </BaseModal.Footer>
     </BaseModal>
+    <BaseModal
+      isOpen={confirmOpen}
+      onClose={() => {
+        if (busy) return;
+        setConfirmOpen(false);
+      }}
+      title="Higher event role?"
+      size="sm"
+    >
+      <BaseModal.Body>
+        <VStack align="stretch" gap={3}>
+          <Text fontSize="sm" color="text">
+            {singleEmail} is {existingWorkspaceRole} in this workspace. Assign
+            them as {selectedEventRole} on this event?
+          </Text>
+          <Text fontSize="sm" color="gray.500">
+            Are you sure?
+          </Text>
+        </VStack>
+      </BaseModal.Body>
+      <BaseModal.Footer>
+        <BaseButton
+          variety="tertiary"
+          type="button"
+          title="Cancel"
+          btnWidth="auto"
+          disabled={busy}
+          onClick={() => setConfirmOpen(false)}
+        />
+        <BaseButton
+          variety="primary"
+          type="button"
+          title={busy ? "Adding…" : "Assign anyway"}
+          btnWidth="auto"
+          disabled={busy}
+          onClick={() => void onSubmit()}
+        />
+      </BaseModal.Footer>
+    </BaseModal>
+    </>
   );
 }

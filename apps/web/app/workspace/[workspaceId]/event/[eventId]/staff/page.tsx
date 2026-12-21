@@ -140,7 +140,7 @@ export default function StaffPage() {
 
       <EventContent
         title="Event team"
-        subtitle="People on this event only. For ongoing org access, invite from Organization → People."
+        subtitle="People on this event"
         headerRight={
           <BaseButton
             title="Add to this event"

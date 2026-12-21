@@ -31,7 +31,7 @@ export type RunBulkAssignStaffArgs = {
   /**
    * Batch level for this event.
    * New/external: workspace role + event rank (mirrored).
-   * Already in workspace: event rank only (capped by their WS role).
+   * Already in workspace: event rank only. Workspace role is a soft default.
    */
   rank: number;
   /** Normalized emails already assigned or pending on this event. */
@@ -121,11 +121,7 @@ export async function runBulkAssignStaff(
             : lookup.status === "found"
               ? {
                   email,
-                  // Cap under their workspace ceiling so bulk doesn't fail per-row.
-                  eventRank: Math.min(
-                    args.rank,
-                    lookup.result.workspaceRoleRank,
-                  ),
+                  eventRank: args.rank,
                 }
               : null;
 

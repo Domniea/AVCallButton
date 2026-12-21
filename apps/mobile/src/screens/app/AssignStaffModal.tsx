@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  Alert,
   Modal as RNModal,
   Pressable,
   KeyboardAvoidingView,
@@ -58,15 +59,15 @@ function lookupStatusMessage(
       lookup.result.workspaceRole ||
       "member";
     if (lookup.result.kind === "pending_invite") {
-      return `Pending workspace invite as ${role}. Pick their event rank (cannot exceed that workspace role).`;
+      return `Pending invite as ${role}.`;
     }
     if (lookup.result.membershipStatus === "INACTIVE") {
-      return `Inactive ${role} in this workspace. They’ll be reactivated — pick event rank only.`;
+      return `Inactive ${role}. They’ll be reactivated.`;
     }
-    return `Already a workspace ${role}. Pick event rank only (cannot exceed workspace role).`;
+    return `Already a workspace ${role}.`;
   }
   if (lookup.status === "not_found") {
-    return "New here — external event seat. Level sets workspace role and event rank the same. For internal org access, invite from Organization → People.";
+    return "New to this workspace.";
   }
   return null;
 }
@@ -129,14 +130,21 @@ export default function AssignStaffModal({
 
   const isExternalInvite = !isMulti && lookup.status === "not_found";
   const isExisting = !isMulti && lookup.status === "found";
-  const maxEventRank = isExisting
+  const eventRankOptions = assignableRanks;
+  const existingWorkspaceRank = isExisting
     ? lookup.result.workspaceRoleRank
-    : roleRank.manager;
-
-  const eventRankOptions = React.useMemo(
-    () => assignableRanks.filter((o) => o.rank <= maxEventRank),
-    [assignableRanks, maxEventRank],
-  );
+    : null;
+  const existingWorkspaceRole = isExisting
+    ? lookup.result.workspaceRoleName ||
+      lookup.result.workspaceRole ||
+      "member"
+    : null;
+  const selectedEventRole =
+    eventRankOptions.find((o) => o.rank === eventRank)?.label ?? "this role";
+  const needsRoleConfirm =
+    isExisting &&
+    existingWorkspaceRank != null &&
+    eventRank > existingWorkspaceRank;
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -146,9 +154,9 @@ export default function AssignStaffModal({
   }, [dispatch, isOpen, workspaceId, workspaceRoles?.length]);
 
   React.useEffect(() => {
-    if (!isExisting) return;
-    if (eventRank > maxEventRank) setEventRank(maxEventRank);
-  }, [eventRank, isExisting, maxEventRank]);
+    if (lookup.status !== "found") return;
+    setEventRank(lookup.result.workspaceRoleRank);
+  }, [lookup]);
 
   React.useEffect(() => {
     if (!isExternalInvite) return;
@@ -202,6 +210,21 @@ export default function AssignStaffModal({
     }
   };
 
+  const confirmThenAssign = () => {
+    if (!needsRoleConfirm) {
+      void onSubmitSingle();
+      return;
+    }
+    Alert.alert(
+      "Higher event role?",
+      `${singleEmail} is ${existingWorkspaceRole} in this workspace. Assign them as ${selectedEventRole} on this event? Are you sure?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Assign anyway", onPress: () => void onSubmitSingle() },
+      ],
+    );
+  };
+
   const onSubmitMulti = async () => {
     setBusy(true);
     setProgress({ done: 0, total: preview.emails.length });
@@ -248,7 +271,7 @@ export default function AssignStaffModal({
       await onSubmitMulti();
       return;
     }
-    await onSubmitSingle();
+    confirmThenAssign();
   };
 
   const statusMessage = isMulti ? null : lookupStatusMessage(lookup);
@@ -309,18 +332,11 @@ export default function AssignStaffModal({
               style={styles.scroll}
             >
               <VStack space={4}>
-                <Text fontSize="sm" color={muted}>
-                  One email or paste several (newlines, commas, or CSV). New
-                  people get an external seat (not full org access). For
-                  internal org access, invite from Organization → People. Up to{" "}
-                  {BULK_STAFF_EMAIL_CAP} per batch.
-                </Text>
-
                 <BaseInput
                   label={isMulti ? "Emails" : "Email"}
                   value={raw}
                   onChangeText={setRaw}
-                  placeholder={"technician@example.com\nor paste a list…"}
+                  placeholder="Email or paste a list"
                   autoCapitalize="none"
                   keyboardType="email-address"
                   multiline
@@ -355,13 +371,8 @@ export default function AssignStaffModal({
 
                 {isMulti || isExternalInvite ? (
                   <RankOptionPicker
-                    label="Level"
+                    label={isMulti ? "Role" : "Workspace role"}
                     value={workspaceRoleRank}
-                    hint={
-                      isMulti
-                        ? "External: workspace role and event rank match. Existing: event rank only (auto-capped)."
-                        : "External seat: workspace role and event rank match."
-                    }
                     options={assignableRanks}
                     onChange={(rank) => {
                       setWorkspaceRoleRank(rank);
@@ -372,9 +383,8 @@ export default function AssignStaffModal({
 
                 {isExisting ? (
                   <RankOptionPicker
-                    label="Event rank"
+                    label="Event role"
                     value={eventRank}
-                    hint="Powers on this event only. Cannot exceed their workspace role."
                     options={eventRankOptions}
                     onChange={setEventRank}
                   />

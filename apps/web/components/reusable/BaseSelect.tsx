@@ -27,7 +27,7 @@ const SelectTrigger = chakra("button", {
     textAlign: "left",
     borderWidth: "1px",
     borderColor: "inputBorder",
-    borderRadius: "md",
+    borderRadius: "lg",
     bg: "inputBg",
     color: "inputFg",
     outline: "none",
@@ -138,7 +138,7 @@ export function BaseSelect({
           zIndex={20}
           borderWidth="1px"
           borderColor="inputBorder"
-          borderRadius="md"
+          borderRadius="lg"
           bg="inputBg"
           shadow="md"
           overflow="hidden"

@@ -118,7 +118,7 @@ const FAKE_STAFF = [
   },
   {
     userId: "seed-user-darrow",
-    displayName: "Darrow",
+    displayName: "Darrow Andromedus",
     email: "darrow.seed@example.com",
     rank: roleRank.lead,
   },
@@ -130,19 +130,19 @@ const FAKE_STAFF = [
   },
   {
     userId: "seed-user-katia",
-    displayName: "Katia",
+    displayName: "Katia Grim",
     email: "katia.seed@example.com",
     rank: roleRank.crew,
   },
   {
     userId: "seed-user-mustang",
-    displayName: "Mustang",
+    displayName: "Mustang Augustus",
     email: "mustang.seed@example.com",
     rank: roleRank.crew,
   },
   {
     userId: "seed-user-sevro",
-    displayName: "Sevro",
+    displayName: "Sevro Barca",
     email: "sevro.seed@example.com",
     rank: roleRank.crew,
   },
@@ -160,19 +160,19 @@ const FAKE_STAFF = [
   },
   {
     userId: "seed-user-cassius",
-    displayName: "Cassius",
+    displayName: "Cassius Bellona",
     email: "cassius.seed@example.com",
     rank: roleRank.crew,
   },
   {
     userId: "seed-user-victra",
-    displayName: "Victra",
+    displayName: "Victra Julii",
     email: "victra.seed@example.com",
     rank: roleRank.crew,
   },
   {
     userId: "seed-user-ragnar",
-    displayName: "Ragnar",
+    displayName: "Ragnar Volarus",
     email: "ragnar.seed@example.com",
     rank: roleRank.crew,
   },
@@ -184,7 +184,7 @@ const FAKE_STAFF = [
   },
   {
     userId: "seed-user-fitchner",
-    displayName: "Fitchner",
+    displayName: "Fitchner Barca",
     email: "fitchner.seed@example.com",
     rank: roleRank.lead,
   },

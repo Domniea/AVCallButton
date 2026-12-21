@@ -1,19 +1,17 @@
 import { Duration, RemovalPolicy } from "aws-cdk-lib";
 import { Bucket, StackContext } from "sst/constructs";
+import { webCorsOrigins } from "./apiShared";
 
-const WEB_CORS_ORIGINS = [
-  "http://localhost:3000",
-  "https://av-call-button-web.vercel.app",
-];
-
-const UPLOAD_CORS = [
-  {
-    allowedHeaders: ["*"],
-    allowedMethods: ["GET", "PUT", "HEAD"] as ("GET" | "PUT" | "HEAD")[],
-    allowedOrigins: WEB_CORS_ORIGINS,
-    exposedHeaders: ["ETag"],
-  },
-];
+function uploadCors(stage: string) {
+  return [
+    {
+      allowedHeaders: ["*"],
+      allowedMethods: ["GET", "PUT", "HEAD"] as ("GET" | "PUT" | "HEAD")[],
+      allowedOrigins: webCorsOrigins(stage),
+      exposedHeaders: ["ETag"],
+    },
+  ];
+}
 
 /**
  * S3 buckets for private storage.
@@ -31,13 +29,15 @@ export function StorageStack({ stack, app }: StackContext) {
     ],
   };
 
+  const cors = uploadCors(app.stage);
+
   const uploads = new Bucket(stack, "Uploads", {
-    cors: UPLOAD_CORS,
+    cors,
     cdk: { bucket: cdkBucket },
   });
 
   const generated = new Bucket(stack, "Generated", {
-    cors: UPLOAD_CORS,
+    cors,
     cdk: { bucket: cdkBucket },
   });
 

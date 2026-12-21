@@ -1,9 +1,9 @@
 import { StackContext, Api, use } from "sst/constructs";
 import {
-  API_CORS,
   COGNITO_CLIENT_ID,
   COGNITO_REGION,
   COGNITO_USER_POOL_ID,
+  apiCors,
   apiFunctionDefaults,
   attachApiRoutePermissions,
 } from "./apiShared";
@@ -13,11 +13,11 @@ import { StorageStack } from "./StorageStack";
  * HTTP API + core account / workspace / event / invite routes.
  * Rooms/zones/files and chat live in sibling stacks (CloudFormation 500-resource cap).
  */
-export function ApiStack({ stack }: StackContext) {
+export function ApiStack({ stack, app }: StackContext) {
   const { uploads, generated } = use(StorageStack);
 
   const api = new Api(stack, "Api", {
-    cors: API_CORS,
+    cors: apiCors(app.stage),
 
     authorizers: {
       jwt: {

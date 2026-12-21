@@ -215,7 +215,7 @@ export function CoverageList({
           No coverage assigned yet.
         </Text>
       ) : (
-        <VStack space={2}>
+        <VStack space={1}>
           {rows.map((row) => {
             const removing = removingMembershipId === row.membershipId;
             return (
@@ -224,7 +224,7 @@ export function CoverageList({
                 justifyContent="space-between"
                 alignItems="center"
                 space={2}
-                py={2}
+                py={1}
                 px={3}
                 borderWidth={1}
                 borderColor={rowBorder}

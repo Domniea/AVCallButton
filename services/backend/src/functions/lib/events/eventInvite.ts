@@ -136,20 +136,16 @@ export function resolveInviteBranch(
 }
 
 /**
- * Event rank uses the same tier scale as `WorkspaceRole.rank` and cannot exceed
- * the assignee's workspace role rank for that workspace.
+ * Event rank uses the same tier scale as `WorkspaceRole.rank`.
+ * Workspace role is a default, not a hard ceiling — callers may assign a
+ * higher event rank after confirming.
  */
 export function assertEventRankWithinWorkspaceRoleRank(
   eventRank: number,
-  workspaceRoleRank: number,
+  _workspaceRoleRank: number,
 ): void {
   if (!isWorkspaceRoleRank(eventRank)) {
     throw new Error("Invalid event rank");
-  }
-  if (eventRank > workspaceRoleRank) {
-    throw new Error(
-      "Event rank cannot be greater than the workspace role rank",
-    );
   }
 }
 

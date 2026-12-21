@@ -611,7 +611,7 @@ export default function RoomDetailPage() {
                       color="inputFg"
                       borderColor="inputBorder"
                       borderWidth="1px"
-                      borderRadius="md"
+                      borderRadius="lg"
                       fontSize="sm"
                       px={3}
                       py={2}

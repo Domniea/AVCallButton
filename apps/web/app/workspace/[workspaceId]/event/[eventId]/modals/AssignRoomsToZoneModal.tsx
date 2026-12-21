@@ -58,7 +58,7 @@ function RoomToggle({
       px={3}
       borderWidth={1}
       borderColor={selected ? "blue.400" : "cardBorder"}
-      borderRadius="md"
+      borderRadius="lg"
       bg={selected ? "blue.50" : "surface"}
       _dark={{ bg: selected ? "whiteAlpha.100" : undefined }}
       onClick={onToggle}

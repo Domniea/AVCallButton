@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { Badge, HStack, Text, VStack } from "@chakra-ui/react";
+import { Badge, Box, HStack, Text, VStack } from "@chakra-ui/react";
 import { useParams, useRouter } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
 
@@ -12,7 +12,10 @@ import {
   hasPermissionForRank,
 } from "@av/store";
 
-import { BaseCard } from "@/components/reusable/BaseCard";
+import {
+  SettingsGrid,
+  SettingsPanel,
+} from "@/components/settings/SettingsPanel";
 import { WorkspaceContent } from "@/components/workspace/WorkspaceContent";
 import { workspaceDisplayName } from "@/lib/workspaceDisplayName";
 
@@ -57,7 +60,7 @@ export default function WorkspaceSettingsPage() {
 
   if (authStatus === "idle" || authStatus === "loading") {
     return (
-      <WorkspaceContent title="Settings">
+      <WorkspaceContent title="Settings" maxW="1120px">
         <Text color="gray.500">Checking session…</Text>
       </WorkspaceContent>
     );
@@ -65,7 +68,7 @@ export default function WorkspaceSettingsPage() {
 
   if (!workspace) {
     return (
-      <WorkspaceContent title="Settings">
+      <WorkspaceContent title="Settings" maxW="1120px">
         <Text color="gray.500">Workspace not found.</Text>
       </WorkspaceContent>
     );
@@ -76,50 +79,124 @@ export default function WorkspaceSettingsPage() {
   return (
     <WorkspaceContent
       title="Settings"
+      maxW="1120px"
       subtitle="Workspace preferences and admin controls"
     >
-      <BaseCard title="About" titleAlign="start" variant="outline">
-        <VStack align="stretch" gap={2}>
-          <HStack gap={2} flexWrap="wrap">
-            <Badge size="sm">{workspace.type}</Badge>
-            {workspace.role != null ? (
-              <Badge size="sm" colorPalette="blue">
-                {workspace.role}
-              </Badge>
-            ) : null}
-          </HStack>
-          <Text fontSize="sm" color="text" fontWeight="600">
-            {label}
-          </Text>
-          <Text fontSize="sm" color="gray.500">
-            {isOrg
-              ? "Organization workspace — shared team and org tools."
-              : "Personal workspace — your shows. Org messaging, files, and invites live on organization workspaces."}
-          </Text>
-        </VStack>
-      </BaseCard>
+      <SettingsGrid>
+        <SettingsPanel title="About" description="This workspace.">
+          <VStack align="stretch" gap={3}>
+            <Box
+              h="72px"
+              borderRadius="xl"
+              background={
+                isOrg
+                  ? "linear-gradient(135deg, #0F172A 0%, #1E3A5F 100%)"
+                  : "linear-gradient(135deg, #334155 0%, #475569 100%)"
+              }
+              px={4}
+              display="flex"
+              alignItems="flex-end"
+              pb={3}
+            >
+              <HStack gap={2} flexWrap="wrap">
+                <Badge size="sm" colorPalette="gray">
+                  {workspace.type}
+                </Badge>
+                {workspace.role != null ? (
+                  <Badge size="sm" colorPalette="blue">
+                    {workspace.role}
+                  </Badge>
+                ) : null}
+              </HStack>
+            </Box>
+            <Text fontSize="lg" fontWeight="700" color="text" letterSpacing="-0.02em">
+              {label}
+            </Text>
+            <Text fontSize="sm" color="gray.500">
+              {isOrg
+                ? "Organization workspace — shared team and org tools."
+                : "Personal workspace — your shows. Org messaging, files, and invites live on organization workspaces."}
+            </Text>
+          </VStack>
+        </SettingsPanel>
 
-      {isOrg && canEdit ? (
-        <BaseCard title="Organization admin" titleAlign="start" variant="outline">
-          <Text fontSize="sm" color="gray.500">
-            Rename, rank display names, logo, and billing will live here.
-            Internal member invites are under People.
+        {isOrg && canEdit ? (
+          <SettingsPanel
+            title="Organization admin"
+            description="Managers and owners."
+          >
+            <VStack align="stretch" gap={3}>
+              <Text fontSize="sm" color="gray.500">
+                Rename, rank display names, logo, and billing will live here.
+              </Text>
+              <Text fontSize="sm" color="gray.500">
+                Internal member invites stay under{" "}
+                <Text as="span" fontWeight="600" color="text">
+                  People
+                </Text>
+                .
+              </Text>
+            </VStack>
+          </SettingsPanel>
+        ) : isOrg ? (
+          <SettingsPanel
+            title="Organization admin"
+            description="Restricted."
+          >
+            <Text fontSize="sm" color="gray.500">
+              Only managers and owners can edit organization admin settings.
+              Everyone can still use Overview, People, and other workspace
+              tools.
+            </Text>
+          </SettingsPanel>
+        ) : (
+          <SettingsPanel
+            title="Preferences"
+            description="Personal workspace."
+          >
+            <Text fontSize="sm" color="gray.500">
+              Personal workspace preferences will show up here.
+            </Text>
+          </SettingsPanel>
+        )}
+
+        <SettingsPanel
+          title="People"
+          description="Internal members."
+        >
+          <Text fontSize="sm" color="gray.500" mb={3}>
+            Invite and manage organization members from the People directory.
           </Text>
-        </BaseCard>
-      ) : isOrg ? (
-        <BaseCard title="Organization admin" titleAlign="start" variant="outline">
+          <Box
+            as="button"
+            onClick={() => router.push(`/workspace/${workspaceId}/staff`)}
+            textAlign="left"
+            borderRadius="xl"
+            px={4}
+            py={3}
+            cursor="pointer"
+            border="none"
+            outline="1px solid var(--chakra-colors-cardBorder)"
+            bg="transparent"
+            color="text"
+            fontSize="sm"
+            fontWeight="700"
+            _hover={{ outlineColor: "blue.300" }}
+          >
+            Open People →
+          </Box>
+        </SettingsPanel>
+
+        <SettingsPanel
+          title="Danger zone"
+          description="Coming later."
+        >
           <Text fontSize="sm" color="gray.500">
-            Only managers and owners can edit organization admin settings.
-            Everyone can still use Overview, Staff, and other workspace tools.
+            Archive workspace and transfer ownership will land here when
+            ready.
           </Text>
-        </BaseCard>
-      ) : (
-        <BaseCard title="Preferences" titleAlign="start" variant="outline">
-          <Text fontSize="sm" color="gray.500">
-            Personal workspace preferences will show up here.
-          </Text>
-        </BaseCard>
-      )}
+        </SettingsPanel>
+      </SettingsGrid>
     </WorkspaceContent>
   );
 }

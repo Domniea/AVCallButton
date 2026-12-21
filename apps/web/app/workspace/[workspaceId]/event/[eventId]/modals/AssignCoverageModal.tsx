@@ -262,7 +262,7 @@ export default function AssignCoverageModal({
               <Box
                 borderWidth="1px"
                 borderColor="cardBorder"
-                borderRadius="md"
+                borderRadius="lg"
                 overflow="hidden"
               >
                 {filtered.length === 0 ? (

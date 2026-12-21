@@ -35,14 +35,6 @@ export function buildAssignStaffPayload(
     }
     payload.workspaceRoleRank = rank;
     payload.eventRank = rank;
-  } else if (lookup.status === "found") {
-    // Existing member / pending invite — do not send workspaceRoleRank.
-    if (data.eventRank > lookup.result.workspaceRoleRank) {
-      return {
-        payload: null,
-        error: "Event rank cannot exceed their workspace role.",
-      };
-    }
   }
 
   return { payload, error: null };

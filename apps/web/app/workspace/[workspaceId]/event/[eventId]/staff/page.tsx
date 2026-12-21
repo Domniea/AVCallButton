@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
 import { Badge, HStack, Text, VStack } from "@chakra-ui/react";
@@ -10,13 +10,16 @@ import type { RosterAssignment, RosterPendingInvite } from "@av/store";
 import {
   deletePendingInviteThunk,
   fetchRosterThunk,
+  groupEventRoster,
   personLabel,
   resendPendingInviteThunk,
+  ROSTER_SEARCH_THRESHOLD,
 } from "@av/store";
 
 import AssignStaffModal from "../modals/AssignStaffModal";
 import { AdminListRow } from "@/components/reusable/AdminListRow";
 import { BaseButton } from "@/components/reusable/BaseButton";
+import { BaseInput } from "@/components/reusable/BaseInput";
 import { EventContent } from "@/components/event/EventContent";
 import { SectionLabel } from "@/components/reusable/PageShell";
 
@@ -103,6 +106,19 @@ export default function StaffPage() {
   const rosterMatchesEvent =
     rosterEventId === eventId && rosterFetchStatus === "succeeded";
 
+  const [query, setQuery] = useState("");
+  const rosterTotal = assignments.length + pendingInvites.length;
+  const showSearch = rosterMatchesEvent && rosterTotal > ROSTER_SEARCH_THRESHOLD;
+  const sections = useMemo(
+    () =>
+      groupEventRoster({
+        assignments: rosterMatchesEvent ? assignments : [],
+        pendingInvites: rosterMatchesEvent ? pendingInvites : [],
+        query: showSearch ? query : "",
+      }),
+    [assignments, pendingInvites, query, rosterMatchesEvent, showSearch],
+  );
+
   useEffect(() => {
     if (authStatus !== "authenticated" || !authUser || !eventId) return;
     void dispatch(fetchRosterThunk(eventId));
@@ -180,44 +196,58 @@ export default function StaffPage() {
           </Text>
         ) : null}
 
-        {rosterMatchesEvent &&
-        assignments.length === 0 &&
-        pendingInvites.length === 0 ? (
+        {showSearch ? (
+          <BaseInput
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search team by name, email, or role"
+            aria-label="Search team"
+            h="44px"
+          />
+        ) : null}
+
+        {rosterMatchesEvent && rosterTotal === 0 ? (
           <Text fontSize="sm" color="gray.500">
-            No staff on this event yet.
+            No staff on this event yet. Use Add to this event to bring people in.
           </Text>
         ) : null}
 
-        {rosterMatchesEvent && assignments.length > 0 ? (
-          <VStack align="stretch" gap={2}>
-            <SectionLabel>Assigned</SectionLabel>
-            {assignments.map((a) => (
-              <AdminListRow
-                key={a.id}
-                title={personLabel({
-                  displayName: a.displayName,
-                  email: a.email,
-                })}
-                subtitle={assignmentSubtitle(a)}
-                compact
-                rightElement={
-                  <Badge size="sm" variant="subtle">
-                    {a.role ?? "Assigned"}
-                  </Badge>
-                }
-              />
-            ))}
-          </VStack>
+        {rosterMatchesEvent && rosterTotal > 0 && sections.length === 0 ? (
+          <Text fontSize="sm" color="gray.500">
+            No one matches “{query.trim()}”.
+          </Text>
         ) : null}
 
-        {rosterMatchesEvent && pendingInvites.length > 0 ? (
-          <VStack align="stretch" gap={2}>
-            <SectionLabel>Pending invites</SectionLabel>
-            {pendingInvites.map((p) => {
+        {sections.map((section) => (
+          <VStack key={section.key} align="stretch" gap={2}>
+            <SectionLabel>
+              {section.title} · {section.items.length}
+            </SectionLabel>
+            {section.items.map((item) => {
+              if (item.kind === "assignment") {
+                const a = item.row;
+                return (
+                  <AdminListRow
+                    key={`a:${a.id}`}
+                    title={personLabel({
+                      displayName: a.displayName,
+                      email: a.email,
+                    })}
+                    subtitle={assignmentSubtitle(a)}
+                    compact
+                    rightElement={
+                      <Badge size="sm" variant="subtle">
+                        {a.role ?? "Assigned"}
+                      </Badge>
+                    }
+                  />
+                );
+              }
+              const p = item.row;
               const busy = pendingActionId === p.id;
               return (
                 <AdminListRow
-                  key={p.id}
+                  key={`p:${p.id}`}
                   title={personLabel({
                     displayName: p.displayName,
                     email: p.email,
@@ -252,7 +282,7 @@ export default function StaffPage() {
               );
             })}
           </VStack>
-        ) : null}
+        ))}
       </EventContent>
     </>
   );

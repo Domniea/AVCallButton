@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
-  FlatList,
   RefreshControl,
+  SectionList,
   StyleSheet,
   View,
 } from "react-native";
@@ -17,6 +17,8 @@ import type {
   RootState,
   WorkspaceInvite,
   WorkspaceMember,
+  WorkspacePeopleItem,
+  WorkspacePeopleSection,
 } from "@av/store";
 import {
   canAccessWorkspaceDash,
@@ -24,15 +26,18 @@ import {
   fetchWorkspaceMembers,
   fetchWorkspaceRolesThunk,
   fetchWorkspacesThunk,
+  groupWorkspacePeople,
   hasPermissionForRank,
   personLabel,
   resendWorkspaceInviteThunk,
   revokeWorkspaceInviteThunk,
   roleRank,
+  ROSTER_SEARCH_THRESHOLD,
 } from "@av/store";
 
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseCard } from "../../../components/BaseCard";
+import { BaseInput } from "../../../components/BaseInput";
 import { ListRow } from "../../../components/ListRow";
 import { ScreenLayout } from "../../../components/ScreenLayout";
 import { HStack, Text, VStack } from "../../../components/ui/layout";
@@ -58,7 +63,7 @@ export default function WorkspaceStaff() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<R>();
   const { workspaceId } = route.params;
-  const { text, muted, border, surface } = useThemeColors();
+  const { text, muted, border, surface, bg } = useThemeColors();
 
   const workspaces = useSelector(
     (state: RootState) => state.workspace.workspaces,
@@ -112,6 +117,7 @@ export default function WorkspaceStaff() {
   const [membersLoading, setMembersLoading] = useState(false);
   const [membersError, setMembersError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     void dispatch(fetchWorkspacesThunk());
@@ -243,159 +249,158 @@ export default function WorkspaceStaff() {
     [canOpenMemberDetail, navigation, workspaceId],
   );
 
-  const renderMember = useCallback(
-    ({ item: m }: { item: WorkspaceMember }) => (
-      <ListRow
-        title={personLabel({
-          displayName: m.displayName,
-          email: m.email,
-          fallback: m.userId,
-        })}
-        subtitle={[
-          m.roleName || m.role || `Rank ${m.roleRank}`,
-          m.email && m.displayName ? m.email : null,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-        compact
-        onPress={
-          canOpenMemberDetail ? () => openMember(m) : undefined
-        }
-      />
-    ),
-    [canOpenMemberDetail, openMember],
+  const visibleMembers = isOrg && canViewMembers ? members : [];
+  const visibleInvites = isOrg && canInvite ? pendingInvites : [];
+  const peopleTotal = visibleMembers.length + visibleInvites.length;
+  const showSearch = peopleTotal > ROSTER_SEARCH_THRESHOLD;
+
+  const sections = useMemo(
+    () =>
+      groupWorkspacePeople({
+        members: visibleMembers,
+        invites: visibleInvites,
+        query: showSearch ? query : "",
+      }).map((section) => ({ ...section, data: section.items })),
+    [visibleMembers, visibleInvites, query, showSearch],
   );
 
-  const listHeader = useMemo(() => {
-    if (!isOrg) {
+  const renderItem = useCallback(
+    ({ item }: { item: WorkspacePeopleItem }) => {
+      if (item.kind === "member") {
+        const m = item.row;
+        return (
+          <ListRow
+            title={personLabel({
+              displayName: m.displayName,
+              email: m.email,
+              fallback: m.userId,
+            })}
+            subtitle={[
+              m.roleName || m.role || `Rank ${m.roleRank}`,
+              m.email && m.displayName ? m.email : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            compact
+            onPress={canOpenMemberDetail ? () => openMember(m) : undefined}
+          />
+        );
+      }
+      const row = item.row;
+      const busy = inviteBusyId === row.id;
+      const kindLabel =
+        row.membershipType === "EXTERNAL" ? "Event-queued" : "Org";
       return (
-        <BaseCard title="Organization only" titleAlign="start" variant="outline">
-          <Text fontSize="sm" color={muted}>
-            Internal org invites live on organization workspaces. Open an event
-            and use Event team to add people for that event only.
+        <View
+          style={[
+            styles.inviteRow,
+            { backgroundColor: surface, borderColor: border },
+          ]}
+        >
+          <Text fontSize="sm" fontWeight="semibold" color={text}>
+            {row.email}
           </Text>
-        </BaseCard>
+          <Text fontSize="xs" color={muted}>
+            {row.roleName || RANK_HINT[row.roleRank] || `Rank ${row.roleRank}`}
+            {" · "}
+            {kindLabel}
+            {busy ? " · Working…" : ""}
+          </Text>
+          <HStack space={2} mt={2}>
+            <BaseButton
+              title="Resend"
+              variety="tertiary"
+              size="sm"
+              btnWidth="auto"
+              isDisabled={inviteBusyId != null}
+              onPress={() => onResendInvite(row)}
+            />
+            <BaseButton
+              title="Revoke"
+              variety="tertiary"
+              size="sm"
+              btnWidth="auto"
+              isDisabled={inviteBusyId != null}
+              onPress={() => onRevokeInvite(row)}
+            />
+          </HStack>
+        </View>
       );
-    }
+    },
+    [
+      border,
+      canOpenMemberDetail,
+      inviteBusyId,
+      muted,
+      onResendInvite,
+      onRevokeInvite,
+      openMember,
+      surface,
+      text,
+    ],
+  );
 
-    return (
-      <VStack space={4} alignItems="stretch" mb={2}>
-        {status ? (
-          <Text fontSize="sm" color={text}>
-            {status}
-          </Text>
-        ) : null}
+  const header = !isOrg ? (
+    <BaseCard title="Organization only" titleAlign="start" variant="outline">
+      <Text fontSize="sm" color={muted}>
+        Internal org invites live on organization workspaces. Open an event
+        and use Event team to add people for that event only.
+      </Text>
+    </BaseCard>
+  ) : (
+    <VStack space={2} alignItems="stretch" pb={1}>
+      <Text fontSize="sm" color={muted}>
+        {canViewMembers && !membersLoading
+          ? `${members.length} member${members.length === 1 ? "" : "s"}${
+              visibleInvites.length > 0
+                ? ` · ${visibleInvites.length} pending`
+                : ""
+            }`
+          : "Internal members"}
+      </Text>
 
-        {canInvite ? (
-          <BaseCard
-            title="Pending invites"
-            titleAlign="start"
-            variant="outline"
-          >
-            <VStack space={3} alignItems="stretch">
-              {invitesFetchStatus === "loading" &&
-              pendingInvites.length === 0 ? (
-                <Text fontSize="sm" color={muted}>
-                  Loading invites…
-                </Text>
-              ) : null}
-              {invitesFetchStatus === "failed" && invitesFetchError ? (
-                <VStack space={3} alignItems="flex-start">
-                  <Text fontSize="sm" color="red.500">
-                    {invitesFetchError}
-                  </Text>
-                  <BaseButton
-                    title="Retry"
-                    variety="tertiary"
-                    btnWidth="auto"
-                    onPress={() =>
-                      void dispatch(fetchWorkspaceInvitesThunk(workspaceId))
-                    }
-                  />
-                </VStack>
-              ) : null}
-              {pendingInvites.length === 0 &&
-              invitesFetchStatus === "succeeded" ? (
-                <Text fontSize="sm" color={muted}>
-                  No pending invites.
-                </Text>
-              ) : null}
-              {pendingInvites.map((row) => {
-                const busy = inviteBusyId === row.id;
-                const kindLabel =
-                  row.membershipType === "EXTERNAL" ? "Event-queued" : "Org";
-                return (
-                  <View
-                    key={row.id}
-                    style={[
-                      styles.inviteRow,
-                      { backgroundColor: surface, borderColor: border },
-                    ]}
-                  >
-                    <Text fontSize="sm" fontWeight="semibold" color={text}>
-                      {row.email}
-                    </Text>
-                    <Text fontSize="xs" color={muted}>
-                      {row.roleName ||
-                        RANK_HINT[row.roleRank] ||
-                        `Rank ${row.roleRank}`}
-                      {" · "}
-                      {kindLabel}
-                      {busy ? " · Working…" : ""}
-                    </Text>
-                    <HStack space={2} mt={2}>
-                      <BaseButton
-                        title="Resend"
-                        variety="tertiary"
-                        size="sm"
-                        btnWidth="auto"
-                        isDisabled={inviteBusyId != null}
-                        onPress={() => onResendInvite(row)}
-                      />
-                      <BaseButton
-                        title="Revoke"
-                        variety="tertiary"
-                        size="sm"
-                        btnWidth="auto"
-                        isDisabled={inviteBusyId != null}
-                        onPress={() => onRevokeInvite(row)}
-                      />
-                    </HStack>
-                  </View>
-                );
-              })}
-            </VStack>
-          </BaseCard>
-        ) : null}
+      {showSearch ? (
+        <BaseInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search people"
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="search"
+          clearButtonMode="while-editing"
+        />
+      ) : null}
 
-        <Text fontSize="sm" fontWeight="600" color={text}>
-          Members
-          {canViewMembers && !membersLoading && members.length > 0
-            ? ` · ${members.length}`
-            : ""}
+      {status ? (
+        <Text fontSize="sm" color={text}>
+          {status}
         </Text>
-      </VStack>
-    );
-  }, [
-    border,
-    canInvite,
-    canViewMembers,
-    dispatch,
-    inviteBusyId,
-    invitesFetchError,
-    invitesFetchStatus,
-    isOrg,
-    members.length,
-    membersLoading,
-    muted,
-    onResendInvite,
-    onRevokeInvite,
-    pendingInvites,
-    status,
-    surface,
-    text,
-    workspaceId,
-  ]);
+      ) : null}
+
+      {canInvite &&
+      invitesFetchStatus === "loading" &&
+      pendingInvites.length === 0 ? (
+        <Text fontSize="sm" color={muted}>
+          Loading invites…
+        </Text>
+      ) : null}
+      {canInvite && invitesFetchStatus === "failed" && invitesFetchError ? (
+        <VStack space={2} alignItems="flex-start">
+          <Text fontSize="sm" color="red.500">
+            {invitesFetchError}
+          </Text>
+          <BaseButton
+            title="Retry invites"
+            variety="tertiary"
+            btnWidth="auto"
+            onPress={() =>
+              void dispatch(fetchWorkspaceInvitesThunk(workspaceId))
+            }
+          />
+        </VStack>
+      ) : null}
+    </VStack>
+  );
 
   const listEmpty = useMemo(() => {
     if (!isOrg) return null;
@@ -410,6 +415,13 @@ export default function WorkspaceStaff() {
       return (
         <Text fontSize="sm" color={muted} style={styles.empty}>
           Loading members…
+        </Text>
+      );
+    }
+    if (peopleTotal > 0) {
+      return (
+        <Text fontSize="sm" color={muted} style={styles.empty}>
+          No one matches “{query.trim()}”.
         </Text>
       );
     }
@@ -452,6 +464,8 @@ export default function WorkspaceStaff() {
     membersError,
     membersLoading,
     muted,
+    peopleTotal,
+    query,
   ]);
 
   if (!showDash) {
@@ -472,6 +486,7 @@ export default function WorkspaceStaff() {
       showMenu={false}
       maxW="640"
       scroll={false}
+      listToBottom
       headerRight={
         canInvite ? (
           <BaseButton
@@ -484,15 +499,31 @@ export default function WorkspaceStaff() {
         ) : undefined
       }
     >
-      <FlatList
-        data={isOrg && canViewMembers ? members : []}
-        keyExtractor={(item) => item.id}
-        renderItem={renderMember}
-        ListHeaderComponent={listHeader}
+      {header}
+
+      <SectionList<WorkspacePeopleItem, WorkspacePeopleSection & { data: WorkspacePeopleItem[] }>
+        sections={sections}
+        keyExtractor={(item) => `${item.kind}:${item.row.id}`}
+        renderItem={renderItem}
+        renderSectionHeader={({ section }) => (
+          <View style={[styles.sectionHeader, { backgroundColor: bg }]}>
+            <Text
+              fontSize="xs"
+              fontWeight="bold"
+              color={muted}
+              style={styles.sectionTitle}
+            >
+              {section.title.toUpperCase()} · {section.data.length}
+            </Text>
+          </View>
+        )}
         ListEmptyComponent={listEmpty}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ItemSeparatorComponent={RowSeparator}
+        stickySectionHeadersEnabled
+        style={styles.list}
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
@@ -511,7 +542,21 @@ export default function WorkspaceStaff() {
   );
 }
 
+function RowSeparator() {
+  return <View style={styles.separator} />;
+}
+
 const styles = StyleSheet.create({
+  list: {
+    flex: 1,
+  },
+  sectionHeader: {
+    paddingTop: 12,
+    paddingBottom: 6,
+  },
+  sectionTitle: {
+    letterSpacing: 0.6,
+  },
   listContent: {
     paddingBottom: 24,
     flexGrow: 1,

@@ -1,17 +1,33 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert } from "react-native";
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import * as Clipboard from "expo-clipboard";
+import { Alert, SectionList, StyleSheet, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { Text, VStack } from "../../../components/ui/layout";
 import { useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
 import { useSelector } from "react-redux";
 
-import type { RootState, RosterAssignment, RosterPendingInvite } from "@av/store";
+import type {
+  RootState,
+  RosterAssignment,
+  RosterPendingInvite,
+  RosterSection,
+  RosterSectionItem,
+} from "@av/store";
 import {
   deletePendingInviteThunk,
   fetchRosterThunk,
   fetchWorkspaceRolesThunk,
+  groupEventRoster,
   personLabel,
   resendPendingInviteThunk,
+  ROSTER_SEARCH_THRESHOLD,
   updateRosterAssignmentThunk,
 } from "@av/store";
 import { roleRank } from "@av/store/src/permissions";
@@ -19,7 +35,7 @@ import { hasPermissionForRank } from "@av/store/src/permissions";
 
 import { BaseBottomSheet } from "../../../components/BaseBottomSheet";
 import { BaseButton } from "../../../components/BaseButton";
-import { BaseCard } from "../../../components/BaseCard";
+import { BaseInput } from "../../../components/BaseInput";
 import { LoadingScreen } from "../../../components/LoadingScreen";
 import { RankOptionPicker } from "../../../components/RankOptionPicker";
 import { ScreenLayout } from "../../../components/ScreenLayout";
@@ -40,7 +56,7 @@ type EventStaffRoute = RouteProp<DashStackParamList, "eventStaff">;
 export default function EventStaffScreen() {
   const route = useRoute<EventStaffRoute>();
   const { workspaceId, eventId } = route.params;
-  const { muted, text } = useThemeColors();
+  const { muted, text, bg } = useThemeColors();
   const [isAssignStaffOpen, setIsAssignStaffOpen] = useState(false);
   const [editing, setEditing] = useState<RosterAssignment | null>(null);
   const [draftRank, setDraftRank] = useState(roleRank.crew);
@@ -51,6 +67,7 @@ export default function EventStaffScreen() {
     null,
   );
   const [assignNotice, setAssignNotice] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
 
   const myWorkspaceRank = useSelector((state: RootState) => {
     const ws = state.workspace.workspaces.find(
@@ -151,6 +168,70 @@ export default function EventStaffScreen() {
     ).filter((o) => o.rank <= ceiling);
   }, [myWorkspaceRank, workspaceRoles]);
 
+  const rosterTotal = assignments.length + pendingInvites.length;
+  const showSearch = rosterMatchesEvent && rosterTotal > ROSTER_SEARCH_THRESHOLD;
+  const sections = useMemo(
+    () =>
+      groupEventRoster({
+        assignments: rosterMatchesEvent ? assignments : [],
+        pendingInvites: rosterMatchesEvent ? pendingInvites : [],
+        query: showSearch ? query : "",
+      }).map((section) => ({ ...section, data: section.items })),
+    [assignments, pendingInvites, query, rosterMatchesEvent, showSearch],
+  );
+
+  const [menuItem, setMenuItem] = useState<RosterSectionItem | null>(null);
+  const closeMenu = useCallback(() => setMenuItem(null), []);
+
+  const renderItem = useCallback(
+    ({ item }: { item: RosterSectionItem }) => (
+      <RosterRow
+        item={item}
+        busy={item.kind === "pending" && pendingActionId === item.row.id}
+        onOpenMenu={setMenuItem}
+      />
+    ),
+    [pendingActionId],
+  );
+
+  const menuItems = useMemo(() => {
+    if (!menuItem) return [];
+    const email = menuItem.row.email;
+    const items: { key: string; label: string; onPress: () => void }[] = [];
+    if (menuItem.kind === "assignment") {
+      const a = menuItem.row;
+      if (a.userId) {
+        items.push({
+          key: "change-role",
+          label: "Change role",
+          onPress: () => openChangeRole(a),
+        });
+      }
+    } else if (pendingActionId == null) {
+      const p = menuItem.row;
+      if (p.inviteId) {
+        items.push({
+          key: "resend",
+          label: "Resend invite",
+          onPress: () => onResendInvite(p),
+        });
+      }
+      items.push({
+        key: "remove",
+        label: "Remove invite",
+        onPress: () => onRemoveInvite(p),
+      });
+    }
+    if (email) {
+      items.push({
+        key: "copy",
+        label: "Copy email",
+        onPress: () => void Clipboard.setStringAsync(email),
+      });
+    }
+    return items;
+  }, [menuItem, onRemoveInvite, onResendInvite, openChangeRole, pendingActionId]);
+
   const onSaveRank = useCallback(() => {
     if (!editing) return;
     setSavingRank(true);
@@ -213,20 +294,43 @@ export default function EventStaffScreen() {
         showBack
         showMenu={false}
         maxW="720"
+        scroll={false}
+        listToBottom
+        headerRight={
+          <BaseButton
+            title="Add"
+            size="sm"
+            btnWidth="auto"
+            leftIcon={<Ionicons name="person-add-outline" size={16} color="#fff" />}
+            onPress={() => setIsAssignStaffOpen(true)}
+          />
+        }
       >
-        <BaseCard variant="outline">
-          <Text fontSize="sm" color={muted} mb={3}>
+        <VStack space={2} pb={1}>
+          <Text fontSize="sm" color={muted}>
             {rosterCount || "People on this event"}
           </Text>
 
-          {rosterFetchStatus === "loading" && (
-            <Text fontSize="sm" color={muted} mb={3}>
+          {showSearch ? (
+            <BaseInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search team"
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              clearButtonMode="while-editing"
+            />
+          ) : null}
+
+          {rosterFetchStatus === "loading" ? (
+            <Text fontSize="sm" color={muted}>
               Loading roster…
             </Text>
-          )}
+          ) : null}
 
-          {rosterFetchStatus === "failed" && rosterFetchError && (
-            <VStack space={2} alignItems="flex-start" mb={3}>
+          {rosterFetchStatus === "failed" && rosterFetchError ? (
+            <VStack space={2} alignItems="flex-start">
               <Text fontSize="sm" color="red.500">
                 {rosterFetchError}
               </Text>
@@ -237,84 +341,66 @@ export default function EventStaffScreen() {
                 onPress={() => void dispatch(fetchRosterThunk(eventId))}
               />
             </VStack>
-          )}
+          ) : null}
 
           {pendingActionError ? (
-            <Text fontSize="sm" color="red.500" mb={3}>
+            <Text fontSize="sm" color="red.500">
               {pendingActionError}
             </Text>
           ) : null}
 
           {assignNotice ? (
-            <Text fontSize="sm" color={muted} mb={3}>
+            <Text fontSize="sm" color={muted}>
               {assignNotice}
             </Text>
           ) : null}
+        </VStack>
 
-          {rosterMatchesEvent &&
-            assignments.length === 0 &&
-            pendingInvites.length === 0 && (
-              <Text fontSize="sm" color={muted} mb={3}>
-                No staff on this event yet.
+        <SectionList<RosterSectionItem, RosterSection & { data: RosterSectionItem[] }>
+          sections={sections}
+          keyExtractor={(item) => `${item.kind}:${item.row.id}`}
+          renderItem={renderItem}
+          renderSectionHeader={({ section }) => (
+            <View style={[styles.sectionHeader, { backgroundColor: bg }]}>
+              <Text
+                fontSize="xs"
+                fontWeight="bold"
+                color={muted}
+                style={styles.sectionTitle}
+              >
+                {section.title.toUpperCase()} · {section.data.length}
               </Text>
-            )}
-
-          {rosterMatchesEvent &&
-            (assignments.length > 0 || pendingInvites.length > 0) && (
-              <VStack space={2} mb={3}>
-                {assignments.map((a) => (
-                  <StaffRow
-                    key={a.id}
-                    label={personLabel({
-                      displayName: a.displayName,
-                      email: a.email,
-                    })}
-                    email={a.email}
-                    subtitle={assignmentSubtitle(a)}
-                    badge={a.roleName || a.role || "Assigned"}
-                    onChangeRole={
-                      a.userId
-                        ? () => openChangeRole(a)
-                        : undefined
-                    }
-                  />
-                ))}
-                {pendingInvites.map((p) => (
-                  <StaffRow
-                    key={p.id}
-                    label={personLabel({
-                      displayName: p.displayName,
-                      email: p.email,
-                      fallback: "Pending invite",
-                    })}
-                    email={p.email}
-                    subtitle={
-                      pendingActionId === p.id
-                        ? "Working…"
-                        : pendingSubtitle(p)
-                    }
-                    badge="Pending"
-                    onResendInvite={
-                      p.inviteId && pendingActionId == null
-                        ? () => onResendInvite(p)
-                        : undefined
-                    }
-                    onRemoveInvite={
-                      pendingActionId == null
-                        ? () => onRemoveInvite(p)
-                        : undefined
-                    }
-                  />
-                ))}
-              </VStack>
-            )}
-
-          <BaseButton
-            title="Add to this event"
-            onPress={() => setIsAssignStaffOpen(true)}
-          />
-        </BaseCard>
+            </View>
+          )}
+          ItemSeparatorComponent={RowSeparator}
+          stickySectionHeadersEnabled
+          initialNumToRender={14}
+          maxToRenderPerBatch={10}
+          windowSize={9}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+          style={styles.list}
+          contentContainerStyle={styles.listContent}
+          ListEmptyComponent={
+            rosterMatchesEvent ? (
+              <Text fontSize="sm" color={muted}>
+                {rosterTotal === 0
+                  ? "No staff on this event yet. Tap Add to bring people in."
+                  : `No one matches “${query.trim()}”.`}
+              </Text>
+            ) : null
+          }
+        />
       </ScreenLayout>
+
+      <BaseBottomSheet
+        isOpen={menuItem != null}
+        onClose={closeMenu}
+        title={menuItem ? rosterItemLabel(menuItem) : undefined}
+        subtitle={menuItem ? rosterItemSubtitle(menuItem) : undefined}
+        items={menuItems}
+      />
 
       <AssignStaffModal
         isOpen={isAssignStaffOpen}
@@ -375,4 +461,65 @@ export default function EventStaffScreen() {
       </BaseBottomSheet>
     </>
   );
+}
+
+const styles = StyleSheet.create({
+  list: {
+    flex: 1,
+  },
+  listContent: {
+    paddingBottom: 24,
+  },
+  sectionHeader: {
+    paddingTop: 12,
+    paddingBottom: 6,
+  },
+  sectionTitle: {
+    letterSpacing: 0.6,
+  },
+  separator: {
+    height: 8,
+  },
+});
+
+function rosterItemLabel(item: RosterSectionItem) {
+  return personLabel({
+    displayName: item.row.displayName,
+    email: item.row.email,
+    fallback: item.kind === "pending" ? "Pending invite" : undefined,
+  });
+}
+
+function rosterItemSubtitle(item: RosterSectionItem) {
+  return item.kind === "pending"
+    ? pendingSubtitle(item.row)
+    : assignmentSubtitle(item.row);
+}
+
+const RosterRow = memo(function RosterRow({
+  item,
+  busy,
+  onOpenMenu,
+}: {
+  item: RosterSectionItem;
+  busy: boolean;
+  onOpenMenu: (item: RosterSectionItem) => void;
+}) {
+  const openMenu = useCallback(() => onOpenMenu(item), [item, onOpenMenu]);
+  return (
+    <StaffRow
+      label={rosterItemLabel(item)}
+      subtitle={busy ? "Working…" : rosterItemSubtitle(item)}
+      badge={
+        item.kind === "pending"
+          ? "Pending"
+          : item.row.roleName || item.row.role || "Assigned"
+      }
+      onOpenMenu={openMenu}
+    />
+  );
+});
+
+function RowSeparator() {
+  return <View style={styles.separator} />;
 }

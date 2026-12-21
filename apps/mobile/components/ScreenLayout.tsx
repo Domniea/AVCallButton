@@ -36,6 +36,8 @@ interface ScreenLayoutProps {
    * (e.g. FlatList). Default true.
    */
   scroll?: boolean;
+  /** With scroll={false}, let the child list run to the bottom edge. */
+  listToBottom?: boolean;
   children: ReactNode;
 }
 
@@ -48,6 +50,7 @@ export function ScreenLayout({
   headerRight,
   refreshControl,
   scroll = true,
+  listToBottom = false,
   children,
 }: ScreenLayoutProps) {
   const navigation = useNavigation();
@@ -118,13 +121,20 @@ export function ScreenLayout({
     ) : null;
 
   if (!scroll) {
+    // The tab bar already sits below this view, so a list can run to its edge
+    // and pad its own content instead of leaving a dead band.
+    const fillBottomPad = listToBottom
+      ? tabBarHeight > 0
+        ? 0
+        : insets.bottom
+      : bottomPad;
     return (
       <View style={[styles.root, { backgroundColor: bg }]}>
         <View
           style={[
             styles.content,
             styles.contentFill,
-            { paddingTop: topPad, paddingBottom: bottomPad },
+            { paddingTop: topPad, paddingBottom: fillBottomPad },
           ]}
         >
           <View style={[styles.inner, styles.innerFill, { maxWidth }]}>
@@ -146,6 +156,8 @@ export function ScreenLayout({
         ]}
         refreshControl={refreshControl}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
       >
         <View style={[styles.inner, { maxWidth }]}>
           {header}

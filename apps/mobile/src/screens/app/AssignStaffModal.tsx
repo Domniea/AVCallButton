@@ -460,6 +460,7 @@ const styles = StyleSheet.create({
   },
   scroll: {
     maxHeight: 420,
+    flexShrink: 1,
   },
   textarea: {
     minHeight: 88,

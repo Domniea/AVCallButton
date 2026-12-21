@@ -15,17 +15,20 @@ import {
   fetchWorkspaceInvitesThunk,
   fetchWorkspaceMembers,
   fetchWorkspacesThunk,
+  groupWorkspacePeople,
   hasPermissionForRank,
   parseBulkStaffEmails,
   resendWorkspaceInviteThunk,
   revokeWorkspaceInviteThunk,
   roleRank,
+  ROSTER_SEARCH_THRESHOLD,
   type WorkspaceMember,
 } from "@av/store";
 
 import { AdminListRow } from "@/components/reusable/AdminListRow";
 import { BaseButton } from "@/components/reusable/BaseButton";
 import { BaseCard } from "@/components/reusable/BaseCard";
+import { BaseInput } from "@/components/reusable/BaseInput";
 import { BaseModal } from "@/components/reusable/BaseModal";
 import { SectionLabel } from "@/components/reusable/PageShell";
 import { MemberCardGrid } from "@/components/workspace/MemberCardGrid";
@@ -132,9 +135,23 @@ export default function WorkspaceStaffPage() {
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [membersLoading, setMembersLoading] = useState(false);
   const [membersError, setMembersError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
 
   const pendingInvites =
     invitesWorkspaceId === workspaceId ? invites : [];
+  const visibleMembers = isOrg && canViewMembers ? members : [];
+  const visibleInvites = isOrg && canInvite ? pendingInvites : [];
+  const peopleTotal = visibleMembers.length + visibleInvites.length;
+  const showSearch = peopleTotal > ROSTER_SEARCH_THRESHOLD;
+  const sections = useMemo(
+    () =>
+      groupWorkspacePeople({
+        members: visibleMembers,
+        invites: visibleInvites,
+        query: showSearch ? query : "",
+      }),
+    [visibleMembers, visibleInvites, query, showSearch],
+  );
   const invitePreview = useMemo(
     () => parseBulkStaffEmails(inviteRaw),
     [inviteRaw],
@@ -420,19 +437,18 @@ export default function WorkspaceStaffPage() {
         ) : null}
 
         {isOrg ? (
-          <VStack align="stretch" gap={4}>
-            <Text
-              fontSize="sm"
-              fontWeight="700"
-              letterSpacing="0.04em"
-              textTransform="uppercase"
-              color="text"
-            >
-              Members
-              {canViewMembers && members.length > 0
-                ? ` · ${members.length}`
-                : ""}
-            </Text>
+          <VStack align="stretch" gap={6}>
+            {showSearch ? (
+              <BaseInput
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search people by name, email, or role"
+                aria-label="Search people"
+                h="44px"
+                maxW="420px"
+              />
+            ) : null}
+
             {!canViewMembers ? (
               <Text fontSize="sm" color="gray.500">
                 Managers and owners can view the full member list.
@@ -456,41 +472,21 @@ export default function WorkspaceStaffPage() {
                 />
               </VStack>
             ) : null}
-            {canViewMembers &&
-            !membersLoading &&
-            !membersError &&
-            members.length === 0 ? (
-              <Text fontSize="sm" color="gray.500">
-                No active members yet.
-              </Text>
-            ) : null}
-            {canViewMembers && members.length > 0 ? (
-              <MemberCardGrid
-                members={members}
-                hrefForMember={(m) =>
-                  `/workspace/${workspaceId}/staff/${encodeURIComponent(m.userId)}`
-                }
-              />
-            ) : null}
-          </VStack>
-        ) : null}
-
-        {isOrg && canInvite ? (
-          <VStack align="stretch" gap={2}>
-            <SectionLabel>Pending invites</SectionLabel>
-            {invitesFetchStatus === "loading" && pendingInvites.length === 0 ? (
+            {canInvite &&
+            invitesFetchStatus === "loading" &&
+            pendingInvites.length === 0 ? (
               <Text fontSize="sm" color="gray.500">
                 Loading invites…
               </Text>
             ) : null}
-            {invitesFetchStatus === "failed" && invitesFetchError ? (
+            {canInvite && invitesFetchStatus === "failed" && invitesFetchError ? (
               <VStack align="start" gap={2}>
                 <Text fontSize="sm" color="red.500">
                   {invitesFetchError}
                 </Text>
                 <BaseButton
                   variety="tertiary"
-                  title="Retry"
+                  title="Retry invites"
                   btnWidth="auto"
                   onClick={() =>
                     void dispatch(fetchWorkspaceInvitesThunk(workspaceId))
@@ -498,50 +494,80 @@ export default function WorkspaceStaffPage() {
                 />
               </VStack>
             ) : null}
-            {invitesFetchStatus === "succeeded" &&
-            pendingInvites.length === 0 ? (
+            {canViewMembers &&
+            !membersLoading &&
+            !membersError &&
+            peopleTotal === 0 ? (
               <Text fontSize="sm" color="gray.500">
-                No pending workspace invites.
+                No active members yet.
               </Text>
             ) : null}
-            {pendingInvites.map((row) => {
-              const busy = busyId === row.id;
-              const kind =
-                row.membershipType === "EXTERNAL" ? "Event-queued" : "Org";
-              return (
-                <AdminListRow
-                  key={row.id}
-                  title={row.email}
-                  subtitle={
-                    busy
-                      ? "Working…"
-                      : `${row.roleName || `Rank ${row.roleRank}`} · ${kind}`
-                  }
-                  compact
-                  rightElement={
-                    <HStack gap={2} align="center">
-                      <Badge size="sm" variant="outline">
-                        Pending
-                      </Badge>
-                      <BaseButton
-                        variety="tertiary"
-                        title="Resend"
-                        btnWidth="auto"
-                        disabled={busyId != null || sendingInvite}
-                        onClick={() => void runInviteAction(row, "resend")}
+            {peopleTotal > 0 && sections.length === 0 ? (
+              <Text fontSize="sm" color="gray.500">
+                No one matches “{query.trim()}”.
+              </Text>
+            ) : null}
+
+            {sections.map((section) => (
+              <VStack key={section.key} align="stretch" gap={3}>
+                <SectionLabel>
+                  {section.title} · {section.items.length}
+                </SectionLabel>
+                {section.key === "pending" ? (
+                  section.items.map((item) => {
+                    if (item.kind !== "invite") return null;
+                    const row = item.row;
+                    const busy = busyId === row.id;
+                    const kind =
+                      row.membershipType === "EXTERNAL"
+                        ? "Event-queued"
+                        : "Org";
+                    return (
+                      <AdminListRow
+                        key={row.id}
+                        title={row.email}
+                        subtitle={
+                          busy
+                            ? "Working…"
+                            : `${row.roleName || `Rank ${row.roleRank}`} · ${kind}`
+                        }
+                        compact
+                        rightElement={
+                          <HStack gap={2} align="center">
+                            <Badge size="sm" variant="outline">
+                              Pending
+                            </Badge>
+                            <BaseButton
+                              variety="tertiary"
+                              title="Resend"
+                              btnWidth="auto"
+                              disabled={busyId != null || sendingInvite}
+                              onClick={() => void runInviteAction(row, "resend")}
+                            />
+                            <BaseButton
+                              variety="tertiary"
+                              title="Revoke"
+                              btnWidth="auto"
+                              disabled={busyId != null || sendingInvite}
+                              onClick={() => void runInviteAction(row, "revoke")}
+                            />
+                          </HStack>
+                        }
                       />
-                      <BaseButton
-                        variety="tertiary"
-                        title="Revoke"
-                        btnWidth="auto"
-                        disabled={busyId != null || sendingInvite}
-                        onClick={() => void runInviteAction(row, "revoke")}
-                      />
-                    </HStack>
-                  }
-                />
-              );
-            })}
+                    );
+                  })
+                ) : (
+                  <MemberCardGrid
+                    members={section.items.flatMap((item) =>
+                      item.kind === "member" ? [item.row] : [],
+                    )}
+                    hrefForMember={(m) =>
+                      `/workspace/${workspaceId}/staff/${encodeURIComponent(m.userId)}`
+                    }
+                  />
+                )}
+              </VStack>
+            ))}
           </VStack>
         ) : null}
       </WorkspaceContent>

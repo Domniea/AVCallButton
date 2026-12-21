@@ -255,9 +255,10 @@ export default function Settings() {
   const headerName =
     user?.displayName?.trim() || user?.email || user?.id || "Account";
 
-  // ScreenLayout content max ~640; pad for gutters + gap between tiles.
-  const contentWidth = Math.min(windowWidth - 32, 640);
-  const tileWidth = Math.floor((contentWidth - 10) / 2);
+  // ScreenLayout has 20pt side padding and caps content at 640. Subtract the
+  // 10pt gap and 1pt of rounding slack so two tiles always fit on one row.
+  const contentWidth = Math.min(windowWidth - 40, 640);
+  const tileWidth = Math.floor((contentWidth - 10) / 2) - 1;
 
   return (
     <ScreenLayout title="Settings" showBack showMenu={false} maxW="640">

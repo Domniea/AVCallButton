@@ -169,7 +169,7 @@ export default function SettingsNotifications() {
         const token = auth.tokens?.idToken?.toString();
         if (!token) return;
         setLeadPrefs(
-          await updateLeadAlertPushPrefs(token, eventId, { muteUntil }),
+          await updateLeadAlertPushPrefs(token, eventId, muteUntil),
         );
       } catch (err) {
         console.error("Lead mute failed:", err);

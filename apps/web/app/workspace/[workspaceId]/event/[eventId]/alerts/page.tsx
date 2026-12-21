@@ -26,6 +26,7 @@ import {
   type RoomCoverage,
 } from "@av/store";
 
+import { useLeadAlertSnooze } from "@/components/event/LeadAlertSnooze";
 import { AdminListRow } from "@/components/reusable/AdminListRow";
 import { BaseButton } from "@/components/reusable/BaseButton";
 import { BaseCard } from "@/components/reusable/BaseCard";
@@ -125,6 +126,11 @@ export default function AlertsPage() {
   const authStatus = useSelector((state: RootState) => state.auth.status);
   const roster = useSelector((state: RootState) => state.roster.assignments);
   const rosterEventId = useSelector((state: RootState) => state.roster.eventId);
+
+  const snooze = useLeadAlertSnooze(
+    eventId,
+    authStatus === "authenticated" && Boolean(eventId),
+  );
 
   const [alerts, setAlerts] = useState<EventAlertListItem[]>([]);
   const [counts, setCounts] = useState<EventAlertListCounts>(EMPTY_COUNTS);
@@ -352,6 +358,7 @@ export default function AlertsPage() {
   }, [roster, rosterEventId, eventId]);
 
   return (
+    <>
     <Flex direction="column" flex={1} minH={0} h="100%" bg="bg">
       <HStack
         justify="space-between"
@@ -378,13 +385,17 @@ export default function AlertsPage() {
             {counts.urgent} urgent · {counts.pending} pending · {counts.active}{" "}
             active
           </Text>
+          {snooze.status}
         </VStack>
-        <BaseButton
-          variety="tertiary"
-          title="Refresh"
-          btnWidth="auto"
-          onClick={() => void load()}
-        />
+        <HStack gap={2} flexShrink={0}>
+          {snooze.headerRight}
+          <BaseButton
+            variety="tertiary"
+            title="Refresh"
+            btnWidth="auto"
+            onClick={() => void load()}
+          />
+        </HStack>
       </HStack>
 
       <Flex flex={1} minH={0} direction={{ base: "column", lg: "row" }}>
@@ -688,5 +699,7 @@ export default function AlertsPage() {
         </Box>
       </Flex>
     </Flex>
+    {snooze.sheet}
+    </>
   );
 }

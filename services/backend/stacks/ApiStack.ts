@@ -1,9 +1,9 @@
 import { StackContext, Api, use } from "sst/constructs";
 import {
-  API_CORS,
   COGNITO_CLIENT_ID,
   COGNITO_REGION,
   COGNITO_USER_POOL_ID,
+  apiCors,
   apiFunctionDefaults,
   attachApiRoutePermissions,
 } from "./apiShared";
@@ -13,11 +13,11 @@ import { StorageStack } from "./StorageStack";
  * HTTP API + core account / workspace / event / invite routes.
  * Rooms/zones/files and chat live in sibling stacks (CloudFormation 500-resource cap).
  */
-export function ApiStack({ stack }: StackContext) {
+export function ApiStack({ stack, app }: StackContext) {
   const { uploads, generated } = use(StorageStack);
 
   const api = new Api(stack, "Api", {
-    cors: API_CORS,
+    cors: apiCors(app.stage),
 
     authorizers: {
       jwt: {
@@ -96,6 +96,8 @@ export function ApiStack({ stack }: StackContext) {
       "POST /workspaces/{workspaceId}/events":
         "src/functions/events/create.handler",
       "PATCH /events/{eventId}": "src/functions/events/update.handler",
+      "POST /events/{eventId}/start": "src/functions/events/start.handler",
+      "POST /events/{eventId}/end": "src/functions/events/end.handler",
       "DELETE /events/{eventId}": "src/functions/events/delete.handler",
 
       // Roster
@@ -103,6 +105,8 @@ export function ApiStack({ stack }: StackContext) {
         "src/functions/events/roster/list.handler",
       "DELETE /events/{eventId}/roster/pending-invites/{eventInviteId}":
         "src/functions/events/roster/deletePendingInvite.handler",
+      "POST /events/{eventId}/roster/pending-invites/{eventInviteId}/resend":
+        "src/functions/events/roster/resendPendingInvite.handler",
       "POST /events/{eventId}/roster/assignments":
         "src/functions/events/roster/assign.handler",
       "PATCH /events/{eventId}/roster/assignments/{assignmentId}":
@@ -124,6 +128,8 @@ export function ApiStack({ stack }: StackContext) {
       "POST /invites/accept": "src/functions/invites/accept.handler",
       "PATCH /workspaces/{workspaceId}/invites/{inviteId}/revoke":
         "src/functions/invites/revoke.handler",
+      "POST /workspaces/{workspaceId}/invites/{inviteId}/resend":
+        "src/functions/invites/resend.handler",
 
       // Public (no auth) — guest QR call flow
       "GET /public/call/{callToken}/meta": {

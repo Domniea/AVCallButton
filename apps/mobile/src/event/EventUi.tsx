@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import * as Clipboard from "expo-clipboard";
 import { Box, VStack, Text, HStack, useColorModeValue } from "../../components/ui/layout";
 
 import type { RosterAssignment } from "@av/store";
@@ -31,24 +30,21 @@ export function DetailRow({
   );
 }
 
-export function StaffRow({
+export const StaffRow = React.memo(function StaffRow({
   label,
-  email,
   subtitle,
   badge,
-  onChangeRole,
+  onOpenMenu,
 }: {
   label: string;
-  email?: string | null;
   subtitle?: string;
   badge: string;
-  onChangeRole?: () => void;
+  onOpenMenu?: () => void;
 }) {
   const rowBorder = useColorModeValue("cardBorder", "cardBorderDark");
   const surface = useColorModeValue("surface", "surfaceDark");
   const textColor = useColorModeValue("text", "textDark");
   const muted = useColorModeValue("muted", "mutedDark");
-  const [menuOpen, setMenuOpen] = useState(false);
   const initials = label
     .split(/[@\s._-]+/)
     .filter(Boolean)
@@ -57,90 +53,59 @@ export function StaffRow({
     .join("");
 
   return (
-    <>
-      <HStack
-        justifyContent="space-between"
-        alignItems="center"
-        space={3}
-        py={2.5}
-        px={3}
-        borderWidth={1}
-        borderColor={rowBorder}
-        borderRadius="lg"
-        bg={surface}
-        shadow="subtle"
-      >
-        <HStack flex={1} space={3} alignItems="center">
-          <Box
-            w={9}
-            h={9}
-            borderRadius="full"
-            bg="primary.100"
-            alignItems="center"
-            justifyContent="center"
+    <HStack
+      justifyContent="space-between"
+      alignItems="center"
+      space={3}
+      py={2.5}
+      px={3}
+      borderWidth={1}
+      borderColor={rowBorder}
+      borderRadius="lg"
+      bg={surface}
+      shadow="subtle"
+    >
+      <HStack flex={1} space={3} alignItems="center">
+        <Box
+          w={9}
+          h={9}
+          borderRadius="full"
+          bg="primary.100"
+          alignItems="center"
+          justifyContent="center"
+        >
+          <Text fontSize="xs" fontWeight="bold" color="primary.700">
+            {initials || "?"}
+          </Text>
+        </Box>
+        <Box flex={1}>
+          <Text
+            fontSize="sm"
+            fontWeight="semibold"
+            color={textColor}
+            numberOfLines={1}
           >
-            <Text fontSize="xs" fontWeight="bold" color="primary.700">
-              {initials || "?"}
+            {label}
+          </Text>
+          {subtitle ? (
+            <Text fontSize="xs" color={muted}>
+              {subtitle}
             </Text>
-          </Box>
-          <Box flex={1}>
-            <Text
-              fontSize="sm"
-              fontWeight="semibold"
-              color={textColor}
-              numberOfLines={1}
-            >
-              {label}
-            </Text>
-            {subtitle ? (
-              <Text fontSize="xs" color={muted}>
-                {subtitle}
-              </Text>
-            ) : null}
-          </Box>
-        </HStack>
-        <HStack space={1} alignItems="center">
-          <BasePill label={badge} variant="outline" />
-          {onChangeRole || email ? (
-            <IconMoreButton
-              accessibilityLabel={`Actions for ${label}`}
-              onPress={() => setMenuOpen(true)}
-            />
           ) : null}
-        </HStack>
+        </Box>
       </HStack>
-
-      <BaseBottomSheet
-        isOpen={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        title={label}
-        subtitle={subtitle}
-        items={[
-          ...(onChangeRole
-            ? [
-                {
-                  key: "change-role",
-                  label: "Change role",
-                  onPress: onChangeRole,
-                },
-              ]
-            : []),
-          ...(email
-            ? [
-                {
-                  key: "copy",
-                  label: "Copy email",
-                  onPress: () => {
-                    void Clipboard.setStringAsync(email);
-                  },
-                },
-              ]
-            : []),
-        ]}
-      />
-    </>
+      <HStack space={1} alignItems="center">
+        <BasePill label={badge} variant="outline" />
+        {onOpenMenu ? (
+          <IconMoreButton
+            accessibilityLabel={`Actions for ${label}`}
+            onPress={onOpenMenu}
+          />
+        ) : null}
+      </HStack>
+    </HStack>
   );
-}
+});
 
 export function CoverageList({
   rows,
@@ -193,7 +158,7 @@ export function CoverageList({
           No coverage assigned yet.
         </Text>
       ) : (
-        <VStack space={2}>
+        <VStack space={1}>
           {rows.map((row) => {
             const removing = removingMembershipId === row.membershipId;
             return (
@@ -202,7 +167,7 @@ export function CoverageList({
                 justifyContent="space-between"
                 alignItems="center"
                 space={2}
-                py={2}
+                py={1}
                 px={3}
                 borderWidth={1}
                 borderColor={rowBorder}

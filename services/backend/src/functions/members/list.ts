@@ -23,10 +23,22 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
       orderBy: { joinedAt: "asc" },
     });
 
+    const profiles = await prisma.userProfile.findMany({
+      where: { userId: { in: members.map((m) => m.userId) } },
+      select: { userId: true, displayName: true },
+    });
+    const displayNameByUserId = new Map(
+      profiles.map((p) => [p.userId, p.displayName] as const),
+    );
+
     return {
       statusCode: 200,
       body: JSON.stringify({
-        members: members.map(membershipToApi),
+        members: members.map((m) =>
+          membershipToApi(m, {
+            displayName: displayNameByUserId.get(m.userId) ?? null,
+          }),
+        ),
       }),
     };
   } catch (error) {

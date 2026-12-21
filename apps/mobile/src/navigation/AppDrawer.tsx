@@ -16,11 +16,13 @@ import { useDispatch, useSelector } from "react-redux";
 
 import type { AppDispatch, RootState, WorkspaceSummary } from "@av/store";
 import {
+  canAccessWorkspaceDash,
   fetchEventsThunk,
   fetchWorkspacesThunk,
   setActiveWorkspace,
 } from "@av/store";
 
+import { ModalBackdrop } from "../../components/ModalBackdrop";
 import { UserAvatar } from "../../components/UserAvatar";
 import { WorkspaceMark } from "../../components/WorkspaceMark";
 import { phaseLabel, resolveEventPhase } from "../event/eventPhase";
@@ -31,7 +33,6 @@ import {
   type LastSession,
 } from "../lib/lastSession";
 import { canAccessAdminDash, resolveViewMode } from "../lib/viewMode";
-import { canManageOrgWorkspace } from "../lib/workspaceAdmin";
 import { workspaceDisplayName } from "../lib/workspaceDisplayName";
 import { useEventDrawer } from "./EventDrawerContext";
 import type { MainStackParamList } from "./types";
@@ -52,6 +53,8 @@ type DrawerItem = {
   leadOnly?: boolean;
   /** Org manager+ only — workspace name, ranks, etc. */
   orgAdminOnly?: boolean;
+  /** INTERNAL workspace members only (org dash / People). */
+  requiresInternalWorkspace?: boolean;
 };
 
 export function AppDrawer() {
@@ -132,7 +135,6 @@ export function AppDrawer() {
   const roleRank = workspace?.roleRank ?? 0;
   const mode = resolveViewMode(roleRank, viewMode);
   const isLead = mode === "admin" && canAccessAdminDash(roleRank);
-  const showOrgSettings = canManageOrgWorkspace(workspace);
   const roleLabel =
     (crewEventId === session?.eventId
       ? crewDetail?.assignment?.roleName?.trim()
@@ -259,32 +261,39 @@ export function AppDrawer() {
       },
       {
         key: "staff",
-        label: "Staff",
+        label: "Event team",
         icon: "people-outline",
         leadOnly: true,
         onPress: () => goTab("dash", "eventStaff"),
       },
       {
-        key: "workspaceSettings",
-        label: "Workspace settings",
+        key: "workspaceHome",
+        label: "Organization",
         icon: "business-outline",
-        orgAdminOnly: true,
+        requiresInternalWorkspace: true,
         onPress: () =>
-          runAndClose(() => navigation.navigate("settingsWorkspace")),
+          runAndClose(() => {
+            if (!session?.workspaceId) return;
+            navigation.navigate("eventSelector", {
+              workspaceId: session.workspaceId,
+            });
+          }),
       },
       {
         key: "settings",
-        label: "Settings",
+        label: "Account",
         icon: "settings-outline",
         onPress: () => runAndClose(() => navigation.navigate("settings")),
       },
     ];
     return rows.filter((row) => {
-      if (row.orgAdminOnly) return showOrgSettings;
+      if (row.requiresInternalWorkspace) {
+        return Boolean(workspace && canAccessWorkspaceDash(workspace));
+      }
       if (row.leadOnly) return isLead;
       return true;
     });
-  }, [goTab, isLead, navigation, runAndClose, showOrgSettings]);
+  }, [goTab, isLead, navigation, runAndClose, session?.workspaceId, workspace]);
 
   if (!visible) return null;
 
@@ -298,6 +307,10 @@ export function AppDrawer() {
     >
       {/* Full-screen host so the sheet can cover drawer + tabs. */}
       <View style={styles.host}>
+        <ModalBackdrop
+          onPress={onDrawerRequestClose}
+          accessibilityLabel="Close menu"
+        />
         <View style={styles.root}>
           <Animated.View
             style={[
@@ -442,10 +455,7 @@ export function AppDrawer() {
 
         {workspaceSheetOpen ? (
           <View style={styles.sheetLayer}>
-            <Pressable
-              style={styles.sheetScrim}
-              onPress={() => setWorkspaceSheetOpen(false)}
-            />
+            <ModalBackdrop onPress={() => setWorkspaceSheetOpen(false)} />
             <View
               style={[
                 styles.sheetCard,
@@ -514,7 +524,7 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     flexDirection: "row",
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: "transparent",
   },
   dismissArea: {
     flex: 1,
@@ -627,14 +637,6 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     zIndex: 20,
     elevation: 20,
-  },
-  sheetScrim: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: "rgba(0,0,0,0.35)",
   },
   sheetCard: {
     width: "100%",

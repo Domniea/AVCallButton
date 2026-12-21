@@ -4,7 +4,9 @@ import { getIdToken } from "@av/auth-client";
 import {
   createEvent,
   deleteEvent,
+  endEvent,
   fetchEvents,
+  startEvent,
   updateEvent,
   type CreateEventInput,
   type EventsListResponse,
@@ -31,6 +33,16 @@ export type UpdateEventArgs = {
 export type DeleteEventArgs = {
   workspaceId: string;
   eventId: string;
+};
+
+export type EventLifecycleArgs = {
+  workspaceId: string;
+  eventId: string;
+};
+
+type EventLifecycleResult = {
+  workspaceId: string;
+  event: EventsListResponse["events"][number];
 };
 
 export const fetchEventsThunk = createAsyncThunk<
@@ -154,6 +166,76 @@ export const deleteEventThunk = createAsyncThunk<
     } catch (err) {
       console.error("deleteEventThunk failed:", err);
       return rejectWithValue("Could not delete event");
+    }
+  },
+  {
+    condition: (_, { getState }) => {
+      const { auth } = getState();
+      return auth.status === "authenticated" && auth.user != null;
+    },
+  },
+);
+
+export const startEventThunk = createAsyncThunk<
+  EventLifecycleResult,
+  EventLifecycleArgs,
+  { rejectValue: string; state: RootState }
+>(
+  "events/startEvent",
+  async ({ workspaceId, eventId }, { rejectWithValue, getState }) => {
+    try {
+      const token = await getIdToken();
+      if (!token) {
+        return rejectWithValue("No session token");
+      }
+      const { event } = await startEvent(token, eventId);
+      const existing = getState().events.events.find((e) => e.id === eventId);
+      return {
+        workspaceId,
+        event: {
+          ...event,
+          zones: existing?.zones ?? [],
+          rooms: existing?.rooms ?? [],
+        },
+      };
+    } catch (err) {
+      console.error("startEventThunk failed:", err);
+      return rejectWithValue("Could not start event");
+    }
+  },
+  {
+    condition: (_, { getState }) => {
+      const { auth } = getState();
+      return auth.status === "authenticated" && auth.user != null;
+    },
+  },
+);
+
+export const endEventThunk = createAsyncThunk<
+  EventLifecycleResult,
+  EventLifecycleArgs,
+  { rejectValue: string; state: RootState }
+>(
+  "events/endEvent",
+  async ({ workspaceId, eventId }, { rejectWithValue, getState }) => {
+    try {
+      const token = await getIdToken();
+      if (!token) {
+        return rejectWithValue("No session token");
+      }
+      const { event } = await endEvent(token, eventId);
+      const existing = getState().events.events.find((e) => e.id === eventId);
+      return {
+        workspaceId,
+        event: {
+          ...event,
+          zones: existing?.zones ?? [],
+          rooms: existing?.rooms ?? [],
+        },
+      };
+    } catch (err) {
+      console.error("endEventThunk failed:", err);
+      return rejectWithValue("Could not end event");
     }
   },
   {

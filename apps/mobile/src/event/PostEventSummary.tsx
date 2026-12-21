@@ -18,7 +18,7 @@ export function PostEventSummary({
   return (
     <VStack space={3}>
       <BaseCard
-        title={cancelled ? "Event cancelled" : "Show ended"}
+        title={cancelled ? "Event cancelled" : "Event ended"}
         titleAlign="start"
         variant="outline"
       >

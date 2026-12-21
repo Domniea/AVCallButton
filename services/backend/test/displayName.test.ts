@@ -37,7 +37,7 @@ describe("guestPersonalWorkspaceLabel", () => {
   it("uses a short profile label", () => {
     expect(
       guestPersonalWorkspaceLabel({ displayName: "Adam Domnie" }),
-    ).toBe("Adam D.'s show");
+    ).toBe("Adam D.'s workspace");
   });
 
   it("falls back to email local part", () => {
@@ -46,10 +46,10 @@ describe("guestPersonalWorkspaceLabel", () => {
         displayName: null,
         email: "domniea@gmail.com",
       }),
-    ).toBe("Domniea's show");
+    ).toBe("Domniea's workspace");
   });
 
   it("falls back to Host when unknown", () => {
-    expect(guestPersonalWorkspaceLabel({})).toBe("Host's show");
+    expect(guestPersonalWorkspaceLabel({})).toBe("Host's workspace");
   });
 });

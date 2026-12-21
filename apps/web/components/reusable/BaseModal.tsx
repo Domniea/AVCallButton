@@ -19,11 +19,19 @@ type BaseModalProps = {
 };
 
 function BaseModalBody({ children }: { children: React.ReactNode }) {
-  return <Dialog.Body>{children}</Dialog.Body>;
+  return (
+    <Dialog.Body px={6} py={4}>
+      {children}
+    </Dialog.Body>
+  );
 }
 
 function BaseModalFooter({ children }: { children: React.ReactNode }) {
-  return <Dialog.Footer gap={3}>{children}</Dialog.Footer>;
+  return (
+    <Dialog.Footer gap={3} px={6} pt={2} pb={5}>
+      {children}
+    </Dialog.Footer>
+  );
 }
 
 export function BaseModal({
@@ -45,21 +53,32 @@ export function BaseModal({
       scrollBehavior={scrollBehavior}
     >
       <Portal>
-        <Dialog.Backdrop bg="bg" opacity={1} />
-        <Dialog.Positioner>
+        <Dialog.Backdrop
+          bg="blackAlpha.600"
+          backdropFilter="blur(10px)"
+        />
+        <Dialog.Positioner px={4}>
           <Dialog.Content
             bg="surfaceElevated"
             borderWidth="1px"
             borderColor="cardBorder"
-            borderRadius="xl"
+            borderRadius="2xl"
             shadow="outer"
+            overflow="hidden"
             {...contentProps}
           >
-            <Dialog.Header>
-              <Dialog.Title>{title}</Dialog.Title>
+            <Dialog.Header px={6} pt={5} pb={1}>
+              <Dialog.Title fontSize="lg" fontWeight="semibold" color="text">
+                {title}
+              </Dialog.Title>
             </Dialog.Header>
             {children}
-            <Dialog.CloseTrigger />
+            <Dialog.CloseTrigger
+              top={3}
+              insetEnd={3}
+              borderRadius="full"
+              color="textMuted"
+            />
           </Dialog.Content>
         </Dialog.Positioner>
       </Portal>

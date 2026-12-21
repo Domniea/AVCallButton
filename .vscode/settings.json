@@ -27,6 +27,7 @@
 
   "js/ts.format.enabled": false,
 
-  "js/ts.tsdk.path": "node_modules/typescript/lib",
-  "js/ts.tsdk.promptToUseWorkspaceVersion": true
+  // Use workspace TypeScript 6 — bundled IDE TS mis-reports apps/*/tsconfig.json.
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true
 }

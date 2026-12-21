@@ -4,11 +4,19 @@ import { getIdToken } from "@av/auth-client";
 import {
   assignStaff,
   AssignStaffData,
+  deletePendingRosterInvite,
   fetchEventRoster,
+  resendPendingRosterInvite,
   updateRosterAssignment,
+  type AssignStaffResponse,
   type EventRosterResponse,
   type UpdateRosterAssignmentData,
 } from "../api/roster.api";
+import {
+  assignStaffErrorMessage,
+  assignStaffSuccessMessage,
+  type AssignStaffApiStatus,
+} from "../members/assignStaffOutcome";
 import { withRetry } from "../api/retry";
 import type { RootState } from "../createStore";
 import { canViewRoster } from "../permissions";
@@ -81,8 +89,33 @@ export const fetchRosterThunk = createAsyncThunk<
   },
 );
 
+function apiErrorMessage(err: unknown, fallback: string): string {
+  if (
+    err &&
+    typeof err === "object" &&
+    "response" in err &&
+    err.response &&
+    typeof err.response === "object" &&
+    "data" in err.response &&
+    err.response.data &&
+    typeof err.response.data === "object" &&
+    "error" in err.response.data &&
+    typeof err.response.data.error === "string"
+  ) {
+    return err.response.data.error;
+  }
+  return fallback;
+}
+
+export type AssignStaffThunkResult = {
+  eventId: string;
+  status: AssignStaffApiStatus;
+  message: string;
+  email: string;
+};
+
 export const assignStaffThunk = createAsyncThunk<
-  string,
+  AssignStaffThunkResult,
   { eventId: string; data: AssignStaffData },
   { rejectValue: string }
 >("roster/assignStaff", async ({ eventId, data }, { rejectWithValue }) => {
@@ -91,11 +124,26 @@ export const assignStaffThunk = createAsyncThunk<
     if (!token) {
       return rejectWithValue("No session token");
     }
-    await assignStaff(token, eventId, data);
-    return eventId;
+    const result: AssignStaffResponse = await assignStaff(token, eventId, data);
+    const status = result.status;
+    if (
+      status !== "queued_workspace_and_event_invite" &&
+      status !== "reactivated_and_assigned" &&
+      status !== "assigned"
+    ) {
+      return rejectWithValue("Unexpected assign response.");
+    }
+    return {
+      eventId,
+      status,
+      email: data.email,
+      message: assignStaffSuccessMessage(status, data.email),
+    };
   } catch (err) {
     console.error("assignStaffThunk failed:", err);
-    return rejectWithValue("Could not assign staff");
+    return rejectWithValue(
+      assignStaffErrorMessage(apiErrorMessage(err, "Could not assign staff")),
+    );
   }
 });
 
@@ -119,20 +167,51 @@ export const updateRosterAssignmentThunk = createAsyncThunk<
       return eventId;
     } catch (err) {
       console.error("updateRosterAssignmentThunk failed:", err);
-      const message =
-        err &&
-        typeof err === "object" &&
-        "response" in err &&
-        err.response &&
-        typeof err.response === "object" &&
-        "data" in err.response &&
-        err.response.data &&
-        typeof err.response.data === "object" &&
-        "error" in err.response.data &&
-        typeof err.response.data.error === "string"
-          ? err.response.data.error
-          : "Could not update staff rank";
-      return rejectWithValue(message);
+      return rejectWithValue(
+        apiErrorMessage(err, "Could not update staff rank"),
+      );
+    }
+  },
+);
+
+export const resendPendingInviteThunk = createAsyncThunk<
+  string,
+  { eventId: string; eventInviteId: string },
+  { rejectValue: string }
+>(
+  "roster/resendPendingInvite",
+  async ({ eventId, eventInviteId }, { rejectWithValue }) => {
+    try {
+      const token = await getIdToken();
+      if (!token) {
+        return rejectWithValue("No session token");
+      }
+      await resendPendingRosterInvite(token, eventId, eventInviteId);
+      return eventId;
+    } catch (err) {
+      console.error("resendPendingInviteThunk failed:", err);
+      return rejectWithValue(apiErrorMessage(err, "Could not resend invite"));
+    }
+  },
+);
+
+export const deletePendingInviteThunk = createAsyncThunk<
+  { eventId: string; eventInviteId: string },
+  { eventId: string; eventInviteId: string },
+  { rejectValue: string }
+>(
+  "roster/deletePendingInvite",
+  async ({ eventId, eventInviteId }, { rejectWithValue }) => {
+    try {
+      const token = await getIdToken();
+      if (!token) {
+        return rejectWithValue("No session token");
+      }
+      await deletePendingRosterInvite(token, eventId, eventInviteId);
+      return { eventId, eventInviteId };
+    } catch (err) {
+      console.error("deletePendingInviteThunk failed:", err);
+      return rejectWithValue(apiErrorMessage(err, "Could not remove invite"));
     }
   },
 );

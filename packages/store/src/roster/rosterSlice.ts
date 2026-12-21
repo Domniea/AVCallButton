@@ -5,7 +5,7 @@ import type {
   RosterPendingInvite,
 } from "../api/roster.api";
 import { logoutThunk } from "../auth/auth.thunks";
-import { fetchRosterThunk } from "./roster.thunks";
+import { deletePendingInviteThunk, fetchRosterThunk } from "./roster.thunks";
 
 export type RosterFetchStatus = "idle" | "loading" | "succeeded" | "failed";
 
@@ -62,6 +62,12 @@ const rosterSlice = createSlice({
         state.fetchStatus = "failed";
         state.fetchError = action.payload ?? "Could not load event roster";
         // Keep prior roster rows for this event when a refresh fails.
+      })
+      .addCase(deletePendingInviteThunk.fulfilled, (state, action) => {
+        if (state.eventId !== action.payload.eventId) return;
+        state.pendingInvites = state.pendingInvites.filter(
+          (row) => row.id !== action.payload.eventInviteId,
+        );
       })
       .addCase(logoutThunk.fulfilled, () => initialState);
   },

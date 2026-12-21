@@ -17,7 +17,7 @@ export type MembershipWithDashboardWorkspace = Membership & {
 };
 
 export type DisplayWorkspaceNameOptions = {
-  /** Precomputed guest label, e.g. "Adam D.'s show". */
+  /** Precomputed guest label, e.g. "Adam D.'s workspace". */
   guestOwnerLabel?: string | null;
 };
 
@@ -45,6 +45,8 @@ export function membershipToWorkspaceSummary(
     workspaceId: m.workspace.id,
     name: displayWorkspaceName(m.workspace, viewerUserId, options),
     type: m.workspace.type,
+    /** INTERNAL = org/home member; EXTERNAL = event-queued seat. */
+    membershipType: m.type,
     createdAt: m.workspace.createdAt,
     eventCount: m.workspace._count.events,
     ...workspaceRoleFields(m.workspaceRole),
@@ -60,6 +62,7 @@ export function membershipToDashboardWorkspace(
     workspaceId: m.workspace.id,
     name: displayWorkspaceName(m.workspace, viewerUserId, options),
     type: m.workspace.type,
+    membershipType: m.type,
     role: roleKeyFromRank(m.workspaceRole.rank),
     eventCount: m.workspace._count.events,
     recentEvents: m.workspace.events,

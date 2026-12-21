@@ -31,6 +31,8 @@ const linking = {
       settings: "settings",
       devMenu: "dev",
       eventSelector: "workspace/:workspaceId",
+      workspaceStaff: "workspace/:workspaceId/staff",
+      workspaceSettings: "workspace/:workspaceId/settings",
       crewEventSelector: "crew/workspace/:workspaceId",
       MainTabs: {
         screens: {

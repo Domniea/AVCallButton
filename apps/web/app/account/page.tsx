@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Box, Flex, HStack, Text, VStack } from "@chakra-ui/react";
+import { Box, HStack, Text, VStack } from "@chakra-ui/react";
 import { useDispatch, useSelector } from "react-redux";
 import { useRouter } from "next/navigation";
 import { fetchAuthSession } from "aws-amplify/auth";
@@ -17,9 +17,13 @@ import {
 } from "@av/store/src/auth";
 
 import { BaseButton } from "@/components/reusable/BaseButton";
-import { BaseCard } from "@/components/reusable/BaseCard";
 import { BaseInput } from "@/components/reusable/BaseInput";
+import { PageShell } from "@/components/reusable/PageShell";
 import { UserAvatar } from "@/components/reusable/UserAvatar";
+import {
+  SettingsGrid,
+  SettingsPanel,
+} from "@/components/settings/SettingsPanel";
 import { useColorMode } from "@/components/ui/color-mode";
 import {
   prepareProfileAvatar,
@@ -221,7 +225,6 @@ export default function AccountPage() {
         return;
       }
 
-      // Re-register first so this browser’s subscription is saved.
       await registerForWebPush(authToken);
       setPermission(readNotificationPermission());
 
@@ -277,40 +280,30 @@ export default function AccountPage() {
   const avatarPreview = localPreviewUrl ?? user?.avatarUrl ?? null;
 
   return (
-    <Box minHeight="100vh" bg="bg" px={6} py={10}>
-      <VStack align="stretch" maxWidth="640px" mx="auto" gap={6}>
-        <Flex
-          direction={{ base: "column", sm: "row" }}
-          justify="space-between"
-          align={{ base: "start", sm: "center" }}
-          gap={4}
+    <PageShell
+      title="Account"
+      maxW="1120px"
+      subtitle={user?.email ?? user?.id}
+      backHref="/dashboard"
+      backLabel="Dashboard"
+      headerRight={
+        <BaseButton variety="secondary" btnWidth="auto" onClick={onLogout}>
+          Log out
+        </BaseButton>
+      }
+    >
+      <SettingsGrid>
+        <SettingsPanel
+          wide
+          title="Profile"
+          description="How you show up in chat and across the app."
         >
-          <VStack align="start" gap={1}>
-            <Text fontSize="2xl" fontWeight="bold" color="text">
-              Account
-            </Text>
-            {user && (
-              <Text fontSize="sm" color="gray.500">
-                {user.email ?? user.id}
-              </Text>
-            )}
-          </VStack>
-          <HStack flexWrap="wrap">
-            <BaseButton
-              variety="tertiary"
-              onClick={() => router.push("/dashboard")}
-            >
-              Back to dashboard
-            </BaseButton>
-            <BaseButton variety="secondary" onClick={onLogout}>
-              Log out
-            </BaseButton>
-          </HStack>
-        </Flex>
-
-        <BaseCard title="Profile" titleAlign="start" variant="outline">
-          <VStack align="stretch" gap={4}>
-            <VStack align="center" gap={3}>
+          <HStack
+            align={{ base: "stretch", md: "flex-start" }}
+            gap={6}
+            flexWrap="wrap"
+          >
+            <VStack align="center" gap={3} minW="140px">
               <UserAvatar
                 name={headerName}
                 imageUri={avatarPreview}
@@ -336,17 +329,13 @@ export default function AccountPage() {
                     disabled={uploadingPhoto}
                     onClick={onRemovePhoto}
                   >
-                    Remove photo
+                    Remove
                   </BaseButton>
                 ) : null}
               </HStack>
-              <Text fontSize="xs" color="gray.500" textAlign="center">
-                Shown next to your name in chat. Square crop is applied
-                automatically.
-              </Text>
             </VStack>
 
-            <VStack align="stretch" gap={2}>
+            <VStack align="stretch" gap={3} flex={1} minW="220px">
               <Text fontSize="sm" fontWeight="600" color="text">
                 Display name
               </Text>
@@ -369,28 +358,27 @@ export default function AccountPage() {
                   {savingProfile ? "Saving…" : "Save name"}
                 </BaseButton>
               </HStack>
+              {profileStatus ? (
+                <Text fontSize="sm" color="text">
+                  {profileStatus}
+                </Text>
+              ) : null}
             </VStack>
+          </HStack>
 
-            {profileStatus ? (
-              <Text fontSize="sm" color="text">
-                {profileStatus}
-              </Text>
-            ) : null}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+            style={{ display: "none" }}
+            onChange={(e) => void onFileSelected(e.target.files?.[0])}
+          />
+        </SettingsPanel>
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-              style={{ display: "none" }}
-              onChange={(e) => void onFileSelected(e.target.files?.[0])}
-            />
-          </VStack>
-        </BaseCard>
-
-        <BaseCard title="Appearance" titleAlign="start" variant="outline">
-          <Text fontSize="sm" color="gray.500" mb={4}>
-            Choose light or dark mode for this browser.
-          </Text>
+        <SettingsPanel
+          title="Appearance"
+          description="Theme for this browser."
+        >
           <HStack gap={2} flexWrap="wrap">
             <BaseButton
               variety={colorMode === "light" ? "primary" : "secondary"}
@@ -407,29 +395,24 @@ export default function AccountPage() {
               Dark
             </BaseButton>
           </HStack>
-        </BaseCard>
+        </SettingsPanel>
 
-        <BaseCard title="Notifications" titleAlign="start" variant="outline">
+        <SettingsPanel
+          title="Notifications"
+          description={`Browser permission: ${permission}`}
+        >
           <VStack align="stretch" gap={3}>
             <Text fontSize="sm" color="gray.500">
-              Browser permission:{" "}
-              <Text as="span" fontWeight="medium" color="text">
-                {permission}
-              </Text>
+              Enable pushes in this browser, then send a test through the API.
             </Text>
-            <Text fontSize="sm" color="gray.500">
-              Enable notifications in this browser, then send a real push through
-              the API. If the ping succeeds but you still see nothing, turn on
-              Chrome/Safari in macOS System Settings → Notifications.
-            </Text>
-            <HStack gap={4} flexWrap="wrap" rowGap={3}>
+            <HStack gap={3} flexWrap="wrap">
               <BaseButton
                 variety="secondary"
                 btnWidth="auto"
                 disabled={isEnabling}
                 onClick={() => void onEnableNotifications()}
               >
-                {isEnabling ? "Enabling…" : "Enable notifications"}
+                {isEnabling ? "Enabling…" : "Enable"}
               </BaseButton>
               <BaseButton
                 variety="primary"
@@ -437,22 +420,22 @@ export default function AccountPage() {
                 disabled={isTesting}
                 onClick={() => void onSendTestPing()}
               >
-                {isTesting ? "Sending…" : "Send test ping"}
+                {isTesting ? "Sending…" : "Test ping"}
               </BaseButton>
             </HStack>
-            {enableStatus && (
+            {enableStatus ? (
               <Text fontSize="sm" color="text">
                 {enableStatus}
               </Text>
-            )}
-            {testStatus && (
+            ) : null}
+            {testStatus ? (
               <Text fontSize="sm" color="text">
                 {testStatus}
               </Text>
-            )}
+            ) : null}
           </VStack>
-        </BaseCard>
-      </VStack>
-    </Box>
+        </SettingsPanel>
+      </SettingsGrid>
+    </PageShell>
   );
 }

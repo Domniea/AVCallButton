@@ -6,7 +6,11 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import type { AppDispatch, RootState } from "@av/store";
-import { fetchWorkspacesThunk, setActiveWorkspace } from "@av/store";
+import {
+  fetchEventsThunk,
+  fetchWorkspacesThunk,
+  setActiveWorkspace,
+} from "@av/store";
 import { logoutThunk } from "@av/store/src/auth";
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseCard } from "../../../components/BaseCard";
@@ -65,13 +69,45 @@ export default function WorkspaceSelector() {
         const session = await getLastSession();
         if (!session) return;
 
+        // Seed resets and deleted events leave stale IDs in storage. Reopening
+        // those IDs 403s every event request, so only restore a live session.
+        const { workspaces: liveWorkspaces } = await dispatch(
+          fetchWorkspacesThunk(),
+        ).unwrap();
+        const workspace = liveWorkspaces.find(
+          (ws) => ws.workspaceId === session.workspaceId,
+        );
+        if (!workspace) {
+          await clearLastSession();
+          return;
+        }
+
+        try {
+          const { events } = await dispatch(
+            fetchEventsThunk(session.workspaceId),
+          ).unwrap();
+          if (!events.some((event) => event.id === session.eventId)) {
+            await clearLastSession();
+            dispatch(setActiveWorkspace(session.workspaceId));
+            const mode = resolveViewMode(workspace.roleRank, viewMode);
+            navigation.navigate(
+              mode === "admin" ? "eventSelector" : "crewEventSelector",
+              { workspaceId: session.workspaceId },
+            );
+            return;
+          }
+        } catch {
+          await clearLastSession();
+          return;
+        }
+
         dispatch(setActiveWorkspace(session.workspaceId));
         navigateToEventHome(navigation, session.workspaceId, session.eventId);
       } catch (err) {
         console.error("Workspace bootstrap failed:", err);
       }
     })();
-  }, [navigation, dispatch]);
+  }, [navigation, dispatch, viewMode]);
 
   useEffect(() => {
     if (authStatus === "authenticated") {

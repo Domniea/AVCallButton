@@ -3,7 +3,7 @@ import { AppState } from "react-native";
 import { useSelector } from "react-redux";
 
 import { getIdToken } from "@av/auth-client";
-import { useChatInboxRealtime } from "@av/chat";
+import { CHAT_INBOX_BACKUP_POLL_MS, useChatInboxRealtime } from "@av/chat";
 import type { ChatMessage, RootState } from "@av/store";
 import {
   isNetworkGateOpen,
@@ -17,9 +17,6 @@ import {
   publishChatUnreadTotal,
   subscribeChatUnreadTotal,
 } from "./chatUnreadTotal";
-
-/** Safety net only — Ably message events are the primary refresh path. */
-const BACKUP_POLL_MS = 90_000;
 
 /**
  * Unread chat total for the Chat tab badge.
@@ -83,7 +80,7 @@ export function useChatUnreadTotal(enabled: boolean): number {
     void refresh();
     const interval = setInterval(() => {
       void refresh();
-    }, BACKUP_POLL_MS);
+    }, CHAT_INBOX_BACKUP_POLL_MS);
 
     const appSub = AppState.addEventListener("change", (state) => {
       if (state === "active") void refresh();

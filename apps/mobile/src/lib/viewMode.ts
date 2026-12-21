@@ -27,6 +27,11 @@ export function canEditEventDetails(
   return hasPermissionForRank(userRoleRank, "event:update");
 }
 
+/** Lead+ may start (DRAFT→ACTIVE) or end (ACTIVE→ENDED) an event. */
+export function canManageEventLifecycle(userRoleRank: number): boolean {
+  return hasPermissionForRank(userRoleRank, "event:update");
+}
+
 export { canViewRoster };
 
 export function resolveViewMode(

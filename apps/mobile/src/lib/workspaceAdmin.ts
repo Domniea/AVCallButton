@@ -1,6 +1,6 @@
 import { hasPermissionForRank, type WorkspaceSummary } from "@av/store";
 
-/** Org workspace admin (name, ranks, later icon/billing). Personal has no admin surface. */
+/** Org workspace admin (name, ranks, invites). Personal settings are overview-only for now. */
 export function canManageOrgWorkspace(
   workspace: Pick<WorkspaceSummary, "type" | "roleRank"> | null | undefined,
 ): boolean {

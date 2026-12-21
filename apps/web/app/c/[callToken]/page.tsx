@@ -211,7 +211,7 @@ function RequesterChooser({
     <VStack align="stretch" gap={4}>
       <Text fontSize="md" color="gray.500" lineHeight="tall">
         Who is requesting help? This helps staff prioritize and improves
-        end-of-show reporting.
+        end-of-event reporting.
       </Text>
 
       <VStack align="stretch" gap={3}>

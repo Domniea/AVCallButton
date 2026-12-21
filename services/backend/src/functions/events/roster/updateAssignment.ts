@@ -96,11 +96,6 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
     if (eventRank > callerRank) {
       return forbidden("Cannot set event rank above your own rank");
     }
-    if (eventRank > membership.workspaceRole.rank) {
-      return badRequest(
-        "Event rank cannot be greater than the workspace role rank",
-      );
-    }
 
     const updated = await setEventStaffAssignment(
       userId,

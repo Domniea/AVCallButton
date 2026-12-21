@@ -16,6 +16,7 @@ import {
   StyleSheet,
 } from "react-native";
 import { useColorMode, useColorModeValue } from "../../../providers/ColorModeProvider";
+import { ModalBackdrop } from "../../ModalBackdrop";
 import {
   viewStyleFromProps,
   textStyleFromProps,
@@ -70,11 +71,13 @@ function Stack({
   ...rest
 }: StackProps & { direction: "row" | "column" }) {
   const mode = useMode();
-  const gap = spaceValue(space);
+  // Resolve tokens once. viewStyleFromProps also maps gap, so pass pixels after.
+  const gap = spaceValue(space) ?? spaceValue(rest.gap);
   const viewStyle = viewStyleFromProps(
-    { ...rest, flexDir: direction, gap: gap ?? rest.gap } as StylePropBag,
+    { ...rest, flexDir: direction } as StylePropBag,
     mode,
   );
+  if (gap != null) viewStyle.gap = gap;
   const native = restNativeProps(rest as StylePropBag);
   return (
     <View style={[viewStyle, style as object]} {...(native as ViewProps)}>
@@ -166,7 +169,9 @@ export const ScrollView = forwardRef<
       contentContainerStyle={
         contentContainerStyle as RNScrollViewProps["contentContainerStyle"]
       }
-      keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+      keyboardShouldPersistTaps={
+        keyboardShouldPersistTaps as RNScrollViewProps["keyboardShouldPersistTaps"]
+      }
       {...(native as RNScrollViewProps)}
     >
       {children as React.ReactNode}
@@ -282,14 +287,15 @@ export const Input = forwardRef<RNTextInput, IInputProps>(function Input(
   const [focused, setFocused] = useState(false);
 
   // Visual chrome on the row wrapper (border/bg/radius/height)
+  const restProps = rest as StylePropBag;
   const chromeProps: StylePropBag = {
-    bg: rest.bg,
-    borderColor: rest.borderColor,
-    borderWidth: rest.borderWidth ?? 1,
-    borderRadius: rest.borderRadius,
-    height: rest.height ?? rest.h ?? 50,
-    px: rest.px ?? 4,
-    shadow: focused ? rest.shadow : undefined,
+    bg: restProps.bg,
+    borderColor: restProps.borderColor,
+    borderWidth: (restProps.borderWidth as number | undefined) ?? 1,
+    borderRadius: restProps.borderRadius,
+    height: restProps.height ?? restProps.h ?? 50,
+    px: restProps.px ?? 4,
+    shadow: focused ? restProps.shadow : undefined,
   };
   const chrome = viewStyleFromProps(chromeProps, mode);
   const focusChrome =
@@ -376,7 +382,7 @@ function ActionsheetRoot({ isOpen, onClose, children }: ActionsheetProps) {
       onRequestClose={onClose}
     >
       <View style={styles.sheetRoot}>
-        <RNPressable style={styles.sheetBackdrop} onPress={onClose} />
+        <ModalBackdrop onPress={onClose} />
         <View style={styles.sheetWrap}>{children}</View>
       </View>
     </Modal>
@@ -438,10 +444,6 @@ const styles = StyleSheet.create({
   sheetRoot: {
     flex: 1,
     justifyContent: "flex-end",
-  },
-  sheetBackdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.4)",
   },
   sheetWrap: {
     width: "100%",

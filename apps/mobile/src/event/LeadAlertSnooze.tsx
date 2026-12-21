@@ -14,6 +14,16 @@ import { Text } from "../../components/ui/layout";
 import { useThemeColors } from "../../hooks/useThemeColors";
 
 type MutePreset = "1h" | "4h" | "day";
+type SnoozeIcon = React.ComponentProps<typeof Ionicons>["name"];
+
+type SnoozeSheetItem = {
+  key: string;
+  label: string;
+  subtitle: string;
+  icon: SnoozeIcon;
+  isDisabled: boolean;
+  onPress: () => void;
+};
 
 function endOfLocalDay(from = new Date()): Date {
   const d = new Date(from);
@@ -95,21 +105,21 @@ export function useLeadAlertSnooze(eventId: string, enabled = true) {
   const activeMute = prefs?.muteUntil ?? null;
   const canMute = Boolean(prefs?.canMuteLeadAlerts);
 
-  const sheetItems = useMemo(() => {
-    const items = [
+  const sheetItems = useMemo((): SnoozeSheetItem[] => {
+    const items: SnoozeSheetItem[] = [
       {
         key: "1h",
         label: "Snooze 1 hour",
         subtitle: "Quiet lead-only pushes for the next hour",
-        icon: "time-outline" as const,
+        icon: "time-outline",
         isDisabled: busy,
         onPress: () => void applyMute(muteUntilForPreset("1h").toISOString()),
       },
       {
         key: "4h",
         label: "Snooze 4 hours",
-        subtitle: "Through the next block of the show",
-        icon: "timer-outline" as const,
+        subtitle: "Through the next block of the event",
+        icon: "timer-outline",
         isDisabled: busy,
         onPress: () => void applyMute(muteUntilForPreset("4h").toISOString()),
       },
@@ -117,7 +127,7 @@ export function useLeadAlertSnooze(eventId: string, enabled = true) {
         key: "day",
         label: "Snooze rest of day",
         subtitle: "Until local midnight",
-        icon: "moon-outline" as const,
+        icon: "moon-outline",
         isDisabled: busy,
         onPress: () => void applyMute(muteUntilForPreset("day").toISOString()),
       },
@@ -127,7 +137,7 @@ export function useLeadAlertSnooze(eventId: string, enabled = true) {
         key: "clear",
         label: "Turn alerts back on",
         subtitle: `Muted until ${formatMuteUntil(activeMute)}`,
-        icon: "notifications-outline" as const,
+        icon: "notifications-outline",
         isDisabled: busy,
         onPress: () => void applyMute(null),
       });

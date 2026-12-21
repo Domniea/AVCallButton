@@ -46,7 +46,7 @@ function possessive(label: string): string {
 
 /**
  * Guest view of someone else's personal workspace.
- * Prefer short profile label ("Adam D.'s show") over the long full name.
+ * Prefer short profile label ("Adam D.'s workspace") over the long full name.
  */
 export function guestPersonalWorkspaceLabel(params: {
   displayName?: string | null;
@@ -54,11 +54,11 @@ export function guestPersonalWorkspaceLabel(params: {
 }): string {
   const fromProfile = params.displayName?.trim();
   if (fromProfile) {
-    return `${possessive(shortSenderLabel(fromProfile))} show`;
+    return `${possessive(shortSenderLabel(fromProfile))} workspace`;
   }
   const fromEmail = senderLabelFromEmail(params.email);
   if (fromEmail !== "Someone") {
-    return `${possessive(fromEmail)} show`;
+    return `${possessive(fromEmail)} workspace`;
   }
-  return "Host's show";
+  return "Host's workspace";
 }

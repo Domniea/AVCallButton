@@ -7,8 +7,10 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AppDispatch, RootState } from "@av/store";
 import {
   deleteEventThunk,
+  endEventThunk,
   fetchEventsThunk,
   fetchWorkspacesThunk,
+  startEventThunk,
   updateEventThunk,
 } from "@av/store";
 
@@ -25,7 +27,11 @@ import {
   getLastSession,
   type LastSession,
 } from "../../lib/lastSession";
-import { canDeleteEvent, canEditEventDetails } from "../../lib/viewMode";
+import {
+  canDeleteEvent,
+  canEditEventDetails,
+  canManageEventLifecycle,
+} from "../../lib/viewMode";
 import { workspaceDisplayName } from "../../lib/workspaceDisplayName";
 import type { MainStackParamList } from "../../navigation/types";
 
@@ -60,6 +66,8 @@ export default function SettingsEvent() {
   const [endTime, setEndTime] = useState<Date | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
+  const [lifecycleBusy, setLifecycleBusy] = useState(false);
+  const [lifecycleStatus, setLifecycleStatus] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -84,6 +92,12 @@ export default function SettingsEvent() {
   const canEdit =
     activeWorkspace != null &&
     canEditEventDetails(activeWorkspace.roleRank, currentEvent?.status);
+  const canLifecycle =
+    activeWorkspace != null &&
+    canManageEventLifecycle(activeWorkspace.roleRank);
+  const statusUpper = currentEvent?.status?.toUpperCase?.() ?? null;
+  const canStart = canLifecycle && statusUpper === "DRAFT";
+  const canEnd = canLifecycle && statusUpper === "ACTIVE";
 
   useEffect(() => {
     if (!currentEvent) return;
@@ -95,11 +109,64 @@ export default function SettingsEvent() {
     setSaveStatus(null);
   }, [currentEvent?.id, currentEvent?.name, currentEvent?.location, currentEvent?.venue, currentEvent?.startTime, currentEvent?.endTime]);
 
+  const onStartEvent = useCallback(() => {
+    if (!session || !canStart) return;
+    setLifecycleBusy(true);
+    setLifecycleStatus(null);
+    void dispatch(
+      startEventThunk({
+        workspaceId: session.workspaceId,
+        eventId: session.eventId,
+      }),
+    )
+      .unwrap()
+      .then(() => setLifecycleStatus("Event is live."))
+      .catch((err) => {
+        setLifecycleStatus(
+          typeof err === "string" ? err : "Could not start event.",
+        );
+      })
+      .finally(() => setLifecycleBusy(false));
+  }, [session, canStart, dispatch]);
+
+  const onEndEvent = useCallback(() => {
+    if (!session || !canEnd) return;
+    Alert.alert(
+      "End event?",
+      "This moves the event to History and stops guest calls.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "End event",
+          style: "destructive",
+          onPress: () => {
+            setLifecycleBusy(true);
+            setLifecycleStatus(null);
+            void dispatch(
+              endEventThunk({
+                workspaceId: session.workspaceId,
+                eventId: session.eventId,
+              }),
+            )
+              .unwrap()
+              .then(() => setLifecycleStatus("Event ended."))
+              .catch((err) => {
+                setLifecycleStatus(
+                  typeof err === "string" ? err : "Could not end event.",
+                );
+              })
+              .finally(() => setLifecycleBusy(false));
+          },
+        },
+      ],
+    );
+  }, [session, canEnd, dispatch]);
+
   const onSaveDetails = useCallback(() => {
     if (!session || !currentEvent || !canEdit) return;
     const trimmedName = name.trim();
     if (trimmedName.length < 2) {
-      setSaveStatus("Show name must be at least 2 characters.");
+      setSaveStatus("Event name must be at least 2 characters.");
       return;
     }
     if (startTime && endTime && endTime.getTime() < startTime.getTime()) {
@@ -191,7 +258,7 @@ export default function SettingsEvent() {
     : null;
 
   return (
-    <ScreenLayout title="Current event" showBack showMenu={false} maxW="640">
+    <ScreenLayout title="Event settings" showBack showMenu={false} maxW="640">
       <ScrollView keyboardShouldPersistTaps="handled">
         <VStack space={3} alignItems="stretch" pb={8}>
           <BaseCard title="Event" titleAlign="start" variant="outline">
@@ -224,11 +291,11 @@ export default function SettingsEvent() {
             >
               <VStack space={3} alignItems="stretch">
                 <Text fontSize="sm" color={muted}>
-                  Lead+ can edit while the show is still in Setup. Details lock
+                  Lead+ can edit while the event is still in Setup. Details lock
                   once Live.
                 </Text>
                 <BaseInput
-                  label="Show name"
+                  label="Event name"
                   value={name}
                   onChangeText={setName}
                 />
@@ -285,6 +352,50 @@ export default function SettingsEvent() {
                 {currentEvent.endTime ? (
                   <Text fontSize="sm" color={text}>
                     Ends: {new Date(currentEvent.endTime).toLocaleString()}
+                  </Text>
+                ) : null}
+              </VStack>
+            </BaseCard>
+          ) : null}
+
+          {currentEvent ? (
+            <BaseCard title="Lifecycle" titleAlign="start" variant="outline">
+              <VStack space={3} alignItems="stretch">
+                <Text fontSize="sm" color={muted}>
+                  Events normally move Setup → Live → History from schedule. Use
+                  these only to start early or end early — changes apply for
+                  everyone (not a local preview).
+                </Text>
+                {canStart ? (
+                  <BaseButton
+                    title={lifecycleBusy ? "Starting…" : "Start event"}
+                    variety="primary"
+                    btnWidth="100%"
+                    isDisabled={lifecycleBusy}
+                    onPress={onStartEvent}
+                  />
+                ) : null}
+                {canEnd ? (
+                  <BaseButton
+                    title={lifecycleBusy ? "Ending…" : "End event"}
+                    variety="secondary"
+                    btnWidth="100%"
+                    isDisabled={lifecycleBusy}
+                    onPress={onEndEvent}
+                  />
+                ) : null}
+                {!canStart && !canEnd ? (
+                  <Text fontSize="sm" color={muted}>
+                    {statusUpper === "ENDED" || statusUpper === "CANCELLED"
+                      ? "This event is already in History."
+                      : canLifecycle
+                        ? "No lifecycle action available right now."
+                        : "Lead+ can start or end the event from here."}
+                  </Text>
+                ) : null}
+                {lifecycleStatus ? (
+                  <Text fontSize="sm" color={text}>
+                    {lifecycleStatus}
                   </Text>
                 ) : null}
               </VStack>

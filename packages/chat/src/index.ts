@@ -22,6 +22,7 @@ export {
   groupChatInbox,
   sectionUnreadCount,
 } from "./groupInbox";
+export { CHAT_INBOX_BACKUP_POLL_MS } from "./poll";
 export type { GroupedChatInbox } from "./groupInbox";
 export {
   formatMessagePreview,

@@ -322,7 +322,6 @@ export default function ChatThreadScreen() {
     <KeyboardAvoidingView
       style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
     >
       <Box flex={1} bg={bg} style={{ paddingTop: insets.top }}>
         <View style={styles.topRow}>

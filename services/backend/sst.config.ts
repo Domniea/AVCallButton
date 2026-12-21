@@ -14,7 +14,6 @@ export default {
     };
   },
   stacks(app: App) {
-    // Move off nodejs22.x before AWS Lambda end of support (May 30, 2027).
     app.setDefaultFunctionProps({
       runtime: "nodejs24.x",
     });

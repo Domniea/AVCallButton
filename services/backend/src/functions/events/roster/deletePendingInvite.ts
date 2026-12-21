@@ -1,5 +1,9 @@
 import type { APIGatewayProxyHandlerV2WithJWTAuthorizer } from "aws-lambda";
-import { EventInviteStatus } from "../../lib/prismaClient";
+import {
+  EventInviteStatus,
+  InviteStatus,
+  MembershipType,
+} from "../../lib/prismaClient";
 
 import { prisma } from "../../lib/prisma";
 import { authorize } from "../../lib/authorization";
@@ -38,6 +42,7 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
         id: eventInviteId,
         eventId,
       },
+      include: { invite: true },
     });
 
     if (!eventInvite) {
@@ -48,8 +53,32 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (
       return badRequest("Only pending roster invites can be removed");
     }
 
-    await prisma.eventInvite.delete({
-      where: { id: eventInvite.id },
+    await prisma.$transaction(async (tx) => {
+      await tx.eventInvite.delete({
+        where: { id: eventInvite.id },
+      });
+
+      // External event-queue invites: cancel the workspace invite when nothing
+      // else still depends on it, so the email link stops working.
+      if (
+        eventInvite.inviteId &&
+        eventInvite.invite &&
+        eventInvite.invite.status === InviteStatus.PENDING &&
+        eventInvite.invite.membershipType === MembershipType.EXTERNAL
+      ) {
+        const otherPending = await tx.eventInvite.count({
+          where: {
+            inviteId: eventInvite.inviteId,
+            status: EventInviteStatus.PENDING,
+          },
+        });
+        if (otherPending === 0) {
+          await tx.invite.update({
+            where: { id: eventInvite.inviteId },
+            data: { status: InviteStatus.CANCELED },
+          });
+        }
+      }
     });
 
     return {

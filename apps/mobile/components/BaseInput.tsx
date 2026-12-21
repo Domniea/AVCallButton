@@ -52,6 +52,7 @@ export const BaseInput = forwardRef<RNTextInput, BaseInputProps>(
     const [show, setShow] = useState(false);
     const [focused, setFocused] = useState(false);
     const isPassword = type === "password";
+    const isMultiline = Boolean(rest.multiline);
     const { onFocus: onFocusProp, ...inputRest } = rest;
 
     const borderColor = isError
@@ -70,6 +71,7 @@ export const BaseInput = forwardRef<RNTextInput, BaseInputProps>(
           isInvalid={isError}
           style={[
             styles.chrome,
+            isMultiline ? styles.chromeMultiline : styles.chromeSingle,
             {
               backgroundColor: bg,
               borderColor,
@@ -83,7 +85,12 @@ export const BaseInput = forwardRef<RNTextInput, BaseInputProps>(
             onChangeText={onChangeText}
             placeholderTextColor={placeholder}
             type={isPassword && !show ? "password" : "text"}
-            style={[styles.field, { color: fg }, style]}
+            style={[
+              styles.field,
+              isMultiline ? styles.fieldMultiline : null,
+              { color: fg },
+              style,
+            ]}
             onFocus={(e: any) => {
               setFocused(true);
               onFocusProp?.(e);
@@ -131,11 +138,18 @@ const styles = StyleSheet.create({
   },
   chrome: {
     flexDirection: "row",
-    alignItems: "center",
     borderWidth: 1,
     borderRadius: 12,
-    height: 48,
     paddingHorizontal: 14,
+  },
+  chromeSingle: {
+    alignItems: "center",
+    height: 48,
+  },
+  chromeMultiline: {
+    alignItems: "flex-start",
+    minHeight: 88,
+    paddingVertical: 4,
   },
   field: {
     flex: 1,
@@ -145,6 +159,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     margin: 0,
     minHeight: 44,
+  },
+  fieldMultiline: {
+    minHeight: 80,
+    paddingTop: 10,
+    paddingBottom: 10,
+    paddingVertical: 0,
+    textAlignVertical: "top",
   },
   slot: {
     paddingLeft: 8,

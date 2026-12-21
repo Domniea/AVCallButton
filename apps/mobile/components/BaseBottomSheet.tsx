@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  Dimensions,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -8,6 +9,8 @@ import {
   type ViewStyle,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ModalBackdrop } from "./ModalBackdrop";
 import { Actionsheet, useTokenColor } from "./ui/gluestack";
 import { Text } from "./ui/layout";
 import { useColorMode } from "../providers/ColorModeProvider";
@@ -225,7 +228,7 @@ export function BaseBottomSheet({
   selectedSegment,
   onSegmentChange,
   footer,
-  bodyMaxHeight = 420,
+  bodyMaxHeight,
   cancelLabel = "Cancel",
   showCancel,
   showClose = true,
@@ -239,7 +242,15 @@ export function BaseBottomSheet({
   const segmentTrack = useTokenColor("bgMuted", "bgMutedDark");
   const cancelFg = mutedColor;
   const { colorMode } = useColorMode();
+  const insets = useSafeAreaInsets();
   const [cancelPressed, setCancelPressed] = useState(false);
+  const sheetBottomPad = Math.max(insets.bottom, 12) + 8;
+  const windowHeight = Dimensions.get("window").height;
+  const reservedChrome =
+    72 + (title || subtitle ? 68 : 0) + (footer ? 76 : 0) + sheetBottomPad;
+  const scrollMaxHeight =
+    bodyMaxHeight ??
+    Math.max(240, Math.round(windowHeight * 0.88 - reservedChrome));
 
   const resolvedShowCancel =
     showCancel ?? (variant === "menu" && !children && !footer);
@@ -250,13 +261,15 @@ export function BaseBottomSheet({
   };
 
   const body = children ? (
-    <ScrollView
-      style={{ width: "100%", maxHeight: bodyMaxHeight }}
-      contentContainerStyle={styles.bodyContent}
-      keyboardShouldPersistTaps="handled"
-    >
-      {children}
-    </ScrollView>
+    <View style={[styles.bodyScroll, { maxHeight: scrollMaxHeight }]}>
+      <ScrollView
+        style={[styles.bodyScrollInner, { maxHeight: scrollMaxHeight }]}
+        contentContainerStyle={styles.bodyContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        {children}
+      </ScrollView>
+    </View>
   ) : (
     <View
       style={[
@@ -283,9 +296,13 @@ export function BaseBottomSheet({
 
   return (
     <Actionsheet isOpen={isOpen} onClose={onClose} useRNModal>
-      <Actionsheet.Backdrop style={styles.backdrop} />
+      <ModalBackdrop onPress={onClose} />
       <Actionsheet.Content
-        style={[styles.content, { backgroundColor: surface }, contentStyle]}
+        style={[
+          styles.content,
+          { backgroundColor: surface, paddingBottom: sheetBottomPad },
+          contentStyle,
+        ]}
       >
         <Actionsheet.DragIndicatorWrapper style={styles.indicatorWrap}>
           <Actionsheet.DragIndicator style={styles.indicator} />
@@ -396,10 +413,6 @@ BaseBottomSheet.Item = function LegacyItem(
 };
 
 const styles = StyleSheet.create({
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.45)",
-  },
   content: {
     position: "absolute",
     left: 0,
@@ -407,9 +420,9 @@ const styles = StyleSheet.create({
     bottom: 0,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    paddingBottom: 28,
     paddingTop: 6,
     maxHeight: "88%",
+    overflow: "hidden",
   },
   indicatorWrap: {
     width: "100%",
@@ -479,8 +492,19 @@ const styles = StyleSheet.create({
   segmentLabelSelected: {
     fontWeight: "700",
   },
+  bodyScroll: {
+    width: "100%",
+    flexGrow: 0,
+    flexShrink: 1,
+    alignSelf: "stretch",
+    overflow: "hidden",
+  },
+  bodyScrollInner: {
+    width: "100%",
+  },
   bodyContent: {
     paddingHorizontal: 20,
+    paddingTop: 4,
     paddingBottom: 8,
   },
   itemsWrap: {
@@ -563,7 +587,7 @@ const styles = StyleSheet.create({
   footer: {
     width: "100%",
     paddingHorizontal: 20,
-    paddingTop: 8,
+    paddingTop: 10,
     paddingBottom: 4,
   },
 });

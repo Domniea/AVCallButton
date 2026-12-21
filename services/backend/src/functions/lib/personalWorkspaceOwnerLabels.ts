@@ -4,7 +4,7 @@ import { guestPersonalWorkspaceLabel } from "./displayName";
 import { OWNER_RANK } from "./workspaceRoles";
 
 /**
- * For guest personal workspaces, resolve a short owner label ("Adam D.'s show").
+ * For guest personal workspaces, resolve a short owner label ("Adam D.'s workspace").
  * Home personals (name === Personal – viewerId) are omitted.
  */
 export async function guestPersonalOwnerLabelsByWorkspaceId(params: {

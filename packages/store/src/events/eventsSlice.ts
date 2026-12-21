@@ -4,7 +4,9 @@ import { logoutThunk } from "../auth/auth.thunks";
 import {
   createEventThunk,
   deleteEventThunk,
+  endEventThunk,
   fetchEventsThunk,
+  startEventThunk,
   updateEventThunk,
 } from "./events.thunks";
 import type { EventSummary } from "../api/events.api";
@@ -78,6 +80,20 @@ const eventsSlice = createSlice({
         }
       })
       .addCase(updateEventThunk.fulfilled, (state, action) => {
+        const { workspaceId, event } = action.payload;
+        if (state.workspaceId !== workspaceId) return;
+        state.events = state.events.map((row) =>
+          row.id === event.id ? { ...row, ...event } : row,
+        );
+      })
+      .addCase(startEventThunk.fulfilled, (state, action) => {
+        const { workspaceId, event } = action.payload;
+        if (state.workspaceId !== workspaceId) return;
+        state.events = state.events.map((row) =>
+          row.id === event.id ? { ...row, ...event } : row,
+        );
+      })
+      .addCase(endEventThunk.fulfilled, (state, action) => {
         const { workspaceId, event } = action.payload;
         if (state.workspaceId !== workspaceId) return;
         state.events = state.events.map((row) =>

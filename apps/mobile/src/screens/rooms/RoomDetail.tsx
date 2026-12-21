@@ -101,6 +101,9 @@ export default function RoomDetailScreen() {
   const [notesDraft, setNotesDraft] = useState("");
   const [notesSaving, setNotesSaving] = useState(false);
   const [notesError, setNotesError] = useState<string | null>(null);
+  const [zoneSheetOpen, setZoneSheetOpen] = useState(false);
+  const [zoneSaving, setZoneSaving] = useState(false);
+  const [zoneError, setZoneError] = useState<string | null>(null);
   const filesLoadGenerationRef = useRef(0);
   const filesRoomIdRef = useRef(roomId);
 
@@ -227,6 +230,36 @@ export default function RoomDetailScreen() {
     roomId,
     workspaceId,
   ]);
+
+  const handleMoveToZone = useCallback(
+    async (nextZoneId: string | null) => {
+      if (!canManageRoom) return;
+      const current =
+        event?.rooms.find((r) => r.id === roomId)?.zoneId ?? null;
+      if ((nextZoneId ?? null) === current) {
+        setZoneSheetOpen(false);
+        return;
+      }
+      setZoneSaving(true);
+      setZoneError(null);
+      try {
+        const session = await fetchAuthSession();
+        const token = session.tokens?.idToken?.toString();
+        if (!token) {
+          setZoneError("Not signed in.");
+          return;
+        }
+        await updateRoom(token, eventId, roomId, { zoneId: nextZoneId });
+        await dispatch(fetchEventsThunk(workspaceId));
+        setZoneSheetOpen(false);
+      } catch (err) {
+        setZoneError(apiErrorMessage(err));
+      } finally {
+        setZoneSaving(false);
+      }
+    },
+    [canManageRoom, dispatch, event?.rooms, eventId, roomId, workspaceId],
+  );
 
   const handleUpload = useCallback(
     async (source: RoomDocumentSource, category: RoomFileCategory) => {
@@ -443,7 +476,23 @@ export default function RoomDetailScreen() {
         <BaseCard title="Room details" titleAlign="start" variant="outline">
           <VStack space={3}>
             <DetailRow label="Room name" value={roomName} />
-            <DetailRow label="Zone" value={zoneName ?? "Unassigned"} />
+            <VStack space={2}>
+              <DetailRow label="Zone" value={zoneName ?? "Unassigned"} />
+              {canManageRoom ? (
+                <BaseButton
+                  title={zoneSaving ? "Moving…" : "Change zone"}
+                  variety="secondary"
+                  btnWidth="auto"
+                  isDisabled={zoneSaving}
+                  onPress={() => setZoneSheetOpen(true)}
+                />
+              ) : null}
+              {zoneError ? (
+                <Text fontSize="sm" color="red.500">
+                  {zoneError}
+                </Text>
+              ) : null}
+            </VStack>
             <VStack space={2}>
               <Text fontSize="xs" color={muted}>
                 Notes
@@ -709,13 +758,37 @@ export default function RoomDetailScreen() {
           </VStack>
         ) : null}
       </BaseBottomSheet>
+
+      <BaseBottomSheet
+        isOpen={zoneSheetOpen}
+        onClose={() => setZoneSheetOpen(false)}
+        title="Move to zone"
+        subtitle={roomName ?? undefined}
+        variant="options"
+        items={[
+          {
+            key: "unassigned",
+            label: "Unassigned",
+            selected: !roomFromEvent?.zoneId,
+            isDisabled: zoneSaving,
+            onPress: () => void handleMoveToZone(null),
+          },
+          ...(event?.zones ?? []).map((z) => ({
+            key: z.id,
+            label: z.name,
+            selected: roomFromEvent?.zoneId === z.id,
+            isDisabled: zoneSaving,
+            onPress: () => void handleMoveToZone(z.id),
+          })),
+        ]}
+      />
     </>
   );
 }
 
 const notesStyles = StyleSheet.create({
   input: {
-    minHeight: 96,
+    minHeight: 80,
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 12,

@@ -135,14 +135,16 @@ export function buildGluestackCssVars(mode: ColorMode): Record<string, string> {
   const border = dark ? c.cardBorderDark : c.cardBorder;
   const accent = (c.accent?.["500"] as string) ?? "#60A5FA";
 
+  const asScale = (v: unknown): Record<string, string> | undefined =>
+    v && typeof v === "object" ? (v as Record<string, string>) : undefined;
+
   const secondary = dark
-    ? ((c.tertiary as Record<string, string> | undefined)?.["700"] ?? "#344054")
-    : ((c.secondary as Record<string, string> | undefined)?.["50"] ?? "#F8FAFC");
+    ? (asScale(c.tertiary)?.["700"] ?? "#344054")
+    : (asScale(c.secondary)?.["50"] ?? "#F8FAFC");
   const primarySoft = dark
-    ? ((c.primary as Record<string, string> | undefined)?.["900"] ?? "#101828")
-    : ((c.primary as Record<string, string> | undefined)?.["100"] ?? "#DBEAFE");
-  const accentFg =
-    (c.primary as Record<string, string> | undefined)?.["900"] ?? "#101828";
+    ? (asScale(c.primary)?.["900"] ?? "#101828")
+    : (asScale(c.primary)?.["100"] ?? "#DBEAFE");
+  const accentFg = asScale(c.primary)?.["900"] ?? "#101828";
 
   const vars: Record<string, string> = {
     // shadcn-style keys Gluestack components expect

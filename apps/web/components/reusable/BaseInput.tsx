@@ -64,7 +64,7 @@ export const BaseInput: React.FC<BaseInputProps> = ({
           fontSize="md"
           h="52px"
           px={4}
-          borderRadius="md"
+          borderRadius="lg"
           {...props}
         />
 

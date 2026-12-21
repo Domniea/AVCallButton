@@ -1,5 +1,9 @@
 import React, { useState } from "react";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import {
+  CommonActions,
+  useNavigation,
+  useRoute,
+} from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
@@ -7,6 +11,8 @@ import { BaseBottomSheet } from "../../../components/BaseBottomSheet";
 import { BaseButton } from "../../../components/BaseButton";
 import { LoadingScreen } from "../../../components/LoadingScreen";
 import { ScreenLayout } from "../../../components/ScreenLayout";
+import { Text, VStack } from "../../../components/ui/layout";
+import { useThemeColors } from "../../../hooks/useThemeColors";
 import { EventAlertBoard } from "../../event/EventAlertBoard";
 import { EventPacketCard } from "../../event/EventPacketCard";
 import { LeadSetupChecklist } from "../../event/LeadSetupChecklist";
@@ -33,6 +39,7 @@ export default function EventDashboard() {
   const navigation = useNavigation<EventDashboardNav>();
   const route = useRoute<EventDashboardRoute>();
   const { workspaceId, eventId } = route.params;
+  const { muted } = useThemeColors();
   const [manageOpen, setManageOpen] = useState(false);
   const [packetBusy, setPacketBusy] = useState(false);
 
@@ -138,7 +145,7 @@ export default function EventDashboard() {
     },
     {
       id: "staff",
-      title: "Staff on roster",
+      title: "Event team on roster",
       subtitle: staffReady
         ? `${staffCount} on roster${pendingCount > 0 ? ` · ${pendingCount} pending` : ""}`
         : "Invite or assign at least one other person",
@@ -241,8 +248,16 @@ export default function EventDashboard() {
           },
           {
             key: "staff",
-            label: "Staff",
+            label: "Event team",
             onPress: goStaff,
+          },
+          {
+            key: "settings",
+            label: "Event settings",
+            onPress: () =>
+              navigation.dispatch(
+                CommonActions.navigate({ name: "settingsEvent" }),
+              ),
           },
           {
             key: "packet",

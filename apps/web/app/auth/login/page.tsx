@@ -54,8 +54,10 @@ export default function LoginPage() {
     } catch (err) {
       console.error("Login failed:", err);
       const message =
-        typeof err === "string" && err !== "Invalid credentials"
-          ? err
+        typeof err === "string"
+          ? err === "Invalid credentials"
+            ? "Incorrect email or password."
+            : err
           : "Incorrect email or password.";
       setError("password", { type: "server", message });
     }

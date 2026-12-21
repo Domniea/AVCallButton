@@ -11,6 +11,7 @@ import {
 
 import { useThemeColors } from "../hooks/useThemeColors";
 import { BaseButton } from "./BaseButton";
+import { ModalBackdrop } from "./ModalBackdrop";
 
 type DateTimeFieldProps = {
   label: string;
@@ -131,7 +132,7 @@ export function DateTimeField({
           animationType="slide"
           onRequestClose={close}
         >
-          <Pressable style={styles.iosScrim} onPress={close} />
+          <ModalBackdrop fill={false} onPress={close} />
           <View style={[styles.iosSheet, { backgroundColor: surface }]}>
             <View style={styles.iosHeader}>
               <Text style={[styles.iosTitle, { color: text }]}>{label}</Text>
@@ -179,10 +180,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "500",
     alignSelf: "flex-start",
-  },
-  iosScrim: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
   },
   iosSheet: {
     borderTopLeftRadius: 16,

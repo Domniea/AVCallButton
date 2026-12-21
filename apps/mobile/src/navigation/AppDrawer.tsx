@@ -22,6 +22,7 @@ import {
   setActiveWorkspace,
 } from "@av/store";
 
+import { ModalBackdrop } from "../../components/ModalBackdrop";
 import { UserAvatar } from "../../components/UserAvatar";
 import { WorkspaceMark } from "../../components/WorkspaceMark";
 import { phaseLabel, resolveEventPhase } from "../event/eventPhase";
@@ -306,6 +307,10 @@ export function AppDrawer() {
     >
       {/* Full-screen host so the sheet can cover drawer + tabs. */}
       <View style={styles.host}>
+        <ModalBackdrop
+          onPress={onDrawerRequestClose}
+          accessibilityLabel="Close menu"
+        />
         <View style={styles.root}>
           <Animated.View
             style={[
@@ -450,10 +455,7 @@ export function AppDrawer() {
 
         {workspaceSheetOpen ? (
           <View style={styles.sheetLayer}>
-            <Pressable
-              style={styles.sheetScrim}
-              onPress={() => setWorkspaceSheetOpen(false)}
-            />
+            <ModalBackdrop onPress={() => setWorkspaceSheetOpen(false)} />
             <View
               style={[
                 styles.sheetCard,
@@ -522,7 +524,7 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     flexDirection: "row",
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: "transparent",
   },
   dismissArea: {
     flex: 1,
@@ -635,14 +637,6 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     zIndex: 20,
     elevation: 20,
-  },
-  sheetScrim: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: "rgba(0,0,0,0.35)",
   },
   sheetCard: {
     width: "100%",

@@ -30,6 +30,7 @@ import { roleRank } from "@av/store/src/permissions";
 
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseInput } from "../../../components/BaseInput";
+import { ModalBackdrop } from "../../../components/ModalBackdrop";
 import { RankOptionPicker } from "../../../components/RankOptionPicker";
 import {
   Box,
@@ -304,7 +305,7 @@ export default function AssignStaffModal({
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <View style={styles.overlay}>
-          <Pressable style={styles.backdrop} onPress={handleClose} />
+          <ModalBackdrop onPress={handleClose} />
           <Box
             bg={surface}
             borderRadius="xl"
@@ -456,10 +457,6 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: "center",
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.45)",
   },
   scroll: {
     maxHeight: 420,

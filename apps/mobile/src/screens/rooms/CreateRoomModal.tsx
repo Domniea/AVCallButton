@@ -22,6 +22,7 @@ import { createRoom, fetchEventsThunk } from "@av/store";
 
 import { BaseInput } from "../../../components/BaseInput";
 import { BaseButton } from "../../../components/BaseButton";
+import { ModalBackdrop } from "../../../components/ModalBackdrop";
 
 type CreateRoomModalProps = {
   isOpen: boolean;
@@ -147,7 +148,7 @@ export default function CreateRoomModal({
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <View style={styles.overlay}>
-          <RNPressable style={styles.backdrop} onPress={handleClose} />
+          <ModalBackdrop onPress={handleClose} />
           <Box
             bg={surface}
             borderRadius="xl"
@@ -252,9 +253,5 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: "center",
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.45)",
   },
 });

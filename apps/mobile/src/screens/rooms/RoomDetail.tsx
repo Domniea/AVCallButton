@@ -788,7 +788,7 @@ export default function RoomDetailScreen() {
 
 const notesStyles = StyleSheet.create({
   input: {
-    minHeight: 96,
+    minHeight: 80,
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 12,

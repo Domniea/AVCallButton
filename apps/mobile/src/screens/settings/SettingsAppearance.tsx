@@ -17,7 +17,7 @@ import {
 } from "../../lib/appPreferences";
 
 export default function SettingsAppearance() {
-  const { colorMode, setColorMode } = useColorMode();
+  const { preference, setPreference } = useColorMode();
   const { text, muted, primary } = useThemeColors();
   const [reopenLast, setReopenLast] = useState(true);
 
@@ -34,20 +34,26 @@ export default function SettingsAppearance() {
     <ScreenLayout title="Appearance" showBack showMenu={false} maxW="640">
       <BaseCard title="Theme" titleAlign="start" variant="outline">
         <Text fontSize="sm" color={muted} mb={4}>
-          Choose light or dark mode for this app.
+          Match the device, or lock light or dark for this app.
         </Text>
         <HStack space={2} flexWrap="wrap">
           <BaseButton
-            title="Light"
-            variety={colorMode === "light" ? "primary" : "secondary"}
+            title="System"
+            variety={preference === "system" ? "primary" : "secondary"}
             btnWidth="auto"
-            onPress={() => setColorMode("light")}
+            onPress={() => setPreference("system")}
+          />
+          <BaseButton
+            title="Light"
+            variety={preference === "light" ? "primary" : "secondary"}
+            btnWidth="auto"
+            onPress={() => setPreference("light")}
           />
           <BaseButton
             title="Dark"
-            variety={colorMode === "dark" ? "primary" : "secondary"}
+            variety={preference === "dark" ? "primary" : "secondary"}
             btnWidth="auto"
-            onPress={() => setColorMode("dark")}
+            onPress={() => setPreference("dark")}
           />
         </HStack>
       </BaseCard>

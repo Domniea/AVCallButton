@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Modal as RNModal,
-  Pressable as RNPressable,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
@@ -27,6 +26,7 @@ import {
 
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseInput } from "../../../components/BaseInput";
+import { ModalBackdrop } from "../../../components/ModalBackdrop";
 
 export type CoverageTarget = {
   kind: "room" | "zone";
@@ -189,7 +189,7 @@ export default function AssignCoverageModal({
     >
       {/* Match CreateEventModal: backdrop sibling + KAV box-none + plain View card */}
       <View style={styles.overlay}>
-        <RNPressable style={StyleSheet.absoluteFill} onPress={handleClose} />
+        <ModalBackdrop onPress={handleClose} />
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={styles.centered}
@@ -367,7 +367,6 @@ export default function AssignCoverageModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
     justifyContent: "center",
     padding: 24,
   },

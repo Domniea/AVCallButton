@@ -15,7 +15,7 @@ export default function ({ config }: ConfigContext): ExpoConfig {
     orientation: "portrait",
 
     icon: "./assets/icon.png",
-    userInterfaceStyle: "light",
+    userInterfaceStyle: "automatic",
     newArchEnabled: true,
 
     plugins: [

@@ -8,6 +8,7 @@ import {
   type RefreshControlProps,
 } from "react-native";
 import { useNavigation, useNavigationState, useRoute } from "@react-navigation/native";
+import { BottomTabBarHeightContext } from "@react-navigation/bottom-tabs";
 import { HeaderHeightContext } from "@react-navigation/elements";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -53,6 +54,7 @@ export function ScreenLayout({
   const route = useRoute();
   const insets = useSafeAreaInsets();
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
+  const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 0;
   const drawer = useOptionalEventDrawer();
   const { bg, text, muted } = useThemeColors();
 
@@ -84,6 +86,8 @@ export function ScreenLayout({
     showMenu ?? (inEventShell && !showBackButton);
 
   const topPad = (nativeHeaderVisible ? 0 : insets.top) + 16;
+  const bottomPad =
+    tabBarHeight > 0 ? tabBarHeight + 20 : Math.max(insets.bottom, 16) + 16;
 
   const header =
     showBackButton || showMenuButton || title || headerRight ? (
@@ -120,7 +124,7 @@ export function ScreenLayout({
           style={[
             styles.content,
             styles.contentFill,
-            { paddingTop: topPad, paddingBottom: insets.bottom + 16 },
+            { paddingTop: topPad, paddingBottom: bottomPad },
           ]}
         >
           <View style={[styles.inner, styles.innerFill, { maxWidth }]}>
@@ -136,7 +140,10 @@ export function ScreenLayout({
     <View style={[styles.root, { backgroundColor: bg }]}>
       <ScrollView
         contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={[styles.content, { paddingTop: topPad }]}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: topPad, paddingBottom: bottomPad },
+        ]}
         refreshControl={refreshControl}
         keyboardShouldPersistTaps="handled"
       >

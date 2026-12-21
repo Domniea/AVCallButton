@@ -3,6 +3,7 @@ import "react-native-get-random-values";
 import React, { useEffect } from "react";
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { BlurTargetProvider } from "./providers/BlurTargetProvider";
 import { ClientProviders } from "./providers/ClientProvidersWrapper";
 import RootNavigator from "./src/navigation/RootNavigator";
 
@@ -31,9 +32,11 @@ export default function App() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
-      <ClientProviders>
-        <RootNavigator />
-      </ClientProviders>
+      <BlurTargetProvider>
+        <ClientProviders>
+          <RootNavigator />
+        </ClientProviders>
+      </BlurTargetProvider>
     </GestureHandlerRootView>
   );
 }

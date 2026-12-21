@@ -97,7 +97,7 @@ function SettingsTileCard({
 export default function Settings() {
   const dispatch = useDispatch<AppDispatch>();
   const navigation = useNavigation<SettingsNav>();
-  const { colorMode } = useColorMode();
+  const { colorMode, preference } = useColorMode();
   const { text, muted, border } = useThemeColors();
   const { width: windowWidth } = useWindowDimensions();
 
@@ -172,7 +172,12 @@ export default function Settings() {
       {
         key: "appearance",
         title: "Appearance",
-        subtitle: colorMode === "dark" ? "Dark" : "Light",
+        subtitle:
+          preference === "system"
+            ? `System · ${colorMode === "dark" ? "Dark" : "Light"}`
+            : colorMode === "dark"
+              ? "Dark"
+              : "Light",
         icon: "color-palette-outline",
         onPress: () => navigation.navigate("settingsAppearance"),
       },
@@ -236,6 +241,7 @@ export default function Settings() {
   }, [
     activeWorkspace,
     colorMode,
+    preference,
     currentEvent?.name,
     navigation,
     permission,

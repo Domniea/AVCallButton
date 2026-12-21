@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
   Modal as RNModal,
-  Pressable as RNPressable,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -19,6 +18,7 @@ import { createEventThunk, fetchWorkspacesThunk } from "@av/store";
 import { BaseButton } from "../../../components/BaseButton";
 import { BaseInput } from "../../../components/BaseInput";
 import { DateTimeField } from "../../../components/DateTimeField";
+import { ModalBackdrop } from "../../../components/ModalBackdrop";
 import { useThemeColors } from "../../../hooks/useThemeColors";
 import type { MainStackParamList } from "../../navigation/types";
 import { navigateToEventHome } from "../../navigation/navigateToWorkspaceSelector";
@@ -111,7 +111,7 @@ export default function CreateEventModal({
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <RNPressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <ModalBackdrop onPress={onClose} />
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={styles.centered}
@@ -189,7 +189,6 @@ export default function CreateEventModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
     justifyContent: "center",
     padding: 24,
   },

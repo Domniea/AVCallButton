@@ -16,6 +16,7 @@ import {
   StyleSheet,
 } from "react-native";
 import { useColorMode, useColorModeValue } from "../../../providers/ColorModeProvider";
+import { ModalBackdrop } from "../../ModalBackdrop";
 import {
   viewStyleFromProps,
   textStyleFromProps,
@@ -70,11 +71,13 @@ function Stack({
   ...rest
 }: StackProps & { direction: "row" | "column" }) {
   const mode = useMode();
-  const gap = spaceValue(space);
+  // Resolve tokens once. viewStyleFromProps also maps gap, so pass pixels after.
+  const gap = spaceValue(space) ?? spaceValue(rest.gap);
   const viewStyle = viewStyleFromProps(
-    { ...rest, flexDir: direction, gap: gap ?? rest.gap } as StylePropBag,
+    { ...rest, flexDir: direction } as StylePropBag,
     mode,
   );
+  if (gap != null) viewStyle.gap = gap;
   const native = restNativeProps(rest as StylePropBag);
   return (
     <View style={[viewStyle, style as object]} {...(native as ViewProps)}>
@@ -379,7 +382,7 @@ function ActionsheetRoot({ isOpen, onClose, children }: ActionsheetProps) {
       onRequestClose={onClose}
     >
       <View style={styles.sheetRoot}>
-        <RNPressable style={styles.sheetBackdrop} onPress={onClose} />
+        <ModalBackdrop onPress={onClose} />
         <View style={styles.sheetWrap}>{children}</View>
       </View>
     </Modal>
@@ -441,10 +444,6 @@ const styles = StyleSheet.create({
   sheetRoot: {
     flex: 1,
     justifyContent: "flex-end",
-  },
-  sheetBackdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.4)",
   },
   sheetWrap: {
     width: "100%",
